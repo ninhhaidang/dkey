@@ -35,13 +35,30 @@ private func circumflexTarget(_ u: [Unit], _ c: Character) -> Int? {
     }
 }
 
-private func toneIndex(_ u: [Unit]) -> Int? {
+// Indices of the last vowel cluster; the u of "qu" and the i of "gi" count as consonants.
+private func vowelRun(_ u: [Unit]) -> [Int]? {
     guard let end = lastVowel(u) else { return nil }
     var v = [end]
     while let f = v.first, f > 0, vowels.contains(u[f - 1].base) { v.insert(f - 1, at: 0) }
-    // "qu" and "gi" + vowel: the u / i is a consonant
     if v.count > 1, let f = v.first, f > 0,
        (u[f].base == "u" && u[f - 1].base == "q") || (u[f].base == "i" && u[f - 1].base == "g") { v.removeFirst() }
+    return v
+}
+
+private let initials: Set<String> = ["", "b", "c", "ch", "d", "đ", "g", "gh", "gi", "h", "k", "kh", "l", "m", "n", "ng", "ngh",
+                                      "nh", "p", "ph", "q", "qu", "r", "s", "t", "th", "tr", "v", "x"]
+private let clusters: Set<String> = ["a", "e", "i", "o", "u", "y", "ai", "ao", "au", "ay", "eo", "eu", "ia", "ie", "iu", "oa", "oe",
+                                     "oi", "ua", "ue", "ui", "uo", "uu", "uy", "ya", "ye", "oai", "oay", "oeo", "oao", "uai", "uay",
+                                     "uoi", "uou", "uya", "uye", "uyu", "ieu", "yeu", "ueu"]
+
+// Tone keys only apply to a plausible Vietnamese syllable, so "clear" and "first" stay as typed.
+private func spellOK(_ u: [Unit]) -> Bool {
+    guard let v = vowelRun(u), let f = v.first else { return true }
+    return initials.contains(String(u[..<f].map { $0.base })) && clusters.contains(String(v.map { u[$0].base }))
+}
+
+private func toneIndex(_ u: [Unit]) -> Int? {
+    guard let end = lastVowel(u), let v = vowelRun(u) else { return nil }
     if let s = v.last(where: { !u[$0].shape.isEmpty }) { return s }
     if v.count == 1 { return v[0] }
     if v.count == 2 {
@@ -80,7 +97,7 @@ func telex(_ raw: String) -> String {
             }
             continue
         }
-        if let t = toneMarks[c], lastVowel(u) != nil, endingOK(u) {
+        if let t = toneMarks[c], lastVowel(u) != nil, endingOK(u), spellOK(u) {
             if tone == t { tone = ""; u.append(lit) } else { tone = t }  // same key twice = undo
         } else if c == "z", !tone.isEmpty {
             tone = ""
