@@ -2,3 +2,4 @@ dKey.app
 dKey.bin
 dKey.dmg
 .DS_Store
+build/

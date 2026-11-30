@@ -5,6 +5,10 @@ cd "$(dirname "$0")"
 swiftc -O -swift-version 5 Sources/*.swift -o dKey.bin
 rm -rf dKey.app && mkdir -p dKey.app/Contents/MacOS
 mv dKey.bin dKey.app/Contents/MacOS/dKey
+mkdir -p dKey.app/Contents/Resources build/icons
+swiftc -O -swift-version 5 scripts/make-icons.swift -o build/make-icons
+build/make-icons build/icons
+cp build/icons/*.icns dKey.app/Contents/Resources/
 cat > dKey.app/Contents/Info.plist <<'PL'
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -12,6 +16,9 @@ cat > dKey.app/Contents/Info.plist <<'PL'
 <key>CFBundleIdentifier</key><string>com.dkey.app</string>
 <key>CFBundleName</key><string>dKey</string>
 <key>CFBundleExecutable</key><string>dKey</string>
+<key>CFBundleIconFile</key><string>AppIcon</string>
+<key>CFBundleShortVersionString</key><string>1.0</string>
+<key>CFBundleVersion</key><string>1</string>
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>LSUIElement</key><true/>
 </dict></plist>
