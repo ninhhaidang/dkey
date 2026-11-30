@@ -77,18 +77,23 @@ func toggle() { enabled.toggle(); reset(); refreshTitle() }
 
 // Posted through the tap proxy: inserted right after the key being handled, so a key typed fast and already queued
 // (e.g. "p" right after the "s" of "tieesp") can't reach the app before our edit ("ttiế" bug).
+// One source for the whole run: every new .privateState source maps memory macOS never frees (noted by xkey, ~70 MB/day).
+let src = CGEventSource(stateID: .privateState)
 func send(_ proxy: CGEventTapProxy, backspaces: Int, text: String) {
-    let src = CGEventSource(stateID: .privateState)
     func post(_ e: CGEvent?) {
         e?.setIntegerValueField(.eventSourceUserData, value: marker)
         e?.tapPostEvent(proxy)
     }
     func type(_ t: String) {
-        let chars = Array(t.utf16)
-        for down in [true, false] {
-            let e = CGEvent(keyboardEventSource: src, virtualKey: 0, keyDown: down)
-            e?.keyboardSetUnicodeString(stringLength: chars.count, unicodeString: chars)
-            post(e)
+        // A CGEvent carries at most 20 UTF-16 units; longer text (a restored long word) is cut off, so send it in pieces.
+        let all = Array(t.utf16)
+        for start in stride(from: 0, to: all.count, by: 20) {
+            let chars = Array(all[start..<min(start + 20, all.count)])
+            for down in [true, false] {
+                let e = CGEvent(keyboardEventSource: src, virtualKey: 0, keyDown: down)
+                e?.keyboardSetUnicodeString(stringLength: chars.count, unicodeString: chars)
+                post(e)
+            }
         }
     }
     var n = backspaces
@@ -120,7 +125,8 @@ let callback: CGEventTapCallBack = { proxy, type, event, _ in
         }
         return pass
     }
-    if type != .keyDown { reset(); afterSpace = false; return pass }  // mouse click moves the caret: word is over
+    // mouse click moves the caret: word is over; it also cancels a ⌃⇧ press in progress (⌃⇧-click is not the hotkey)
+    if type != .keyDown { dirty = true; modTap.key(); reset(); afterSpace = false; return pass }
     dirty = true; modTap.key()
 
     let code = event.getIntegerValueField(.keyboardEventKeycode)
@@ -134,7 +140,10 @@ let callback: CGEventTapCallBack = { proxy, type, event, _ in
         }
         return nil  // swallow everything while recording
     }
-    if code == hotkey.key, mods == hotkey.mods { toggle(); return nil }
+    if code == hotkey.key, mods == hotkey.mods {  // holding the combo toggles once, not on every repeat
+        if event.getIntegerValueField(.keyboardEventAutorepeat) == 0 { toggle() }
+        return nil
+    }
     guard enabled else { return pass }
     if !flags.intersection([.maskCommand, .maskControl, .maskAlternate]).isEmpty { reset(); afterSpace = false; return pass }
     var buf = [UniChar](repeating: 0, count: 4)
@@ -143,11 +152,19 @@ let callback: CGEventTapCallBack = { proxy, type, event, _ in
     if code == 51 {
         if !shown.isEmpty {  // rebuild raw from what is left so tone keys keep working
             let s = String(shown.dropLast()), r = rawKeys(s)
-            if !s.isEmpty, !r.isEmpty, telex(r) == s { raw = r; shown = s } else { reset() }
+            if !s.isEmpty, !r.isEmpty, telex(r) == s { raw = r; shown = s }
+            else if !s.isEmpty, let r = retone(s) {  // hoán ⌫ leaves hoá: show it as the engine would (hóa) so f gives hòa
+                let t = telex(r)
+                send(proxy, backspaces: shown.count, text: t)  // this Backspace is swallowed, so shown is still all on screen
+                raw = r; shown = t; afterSpace = false
+                return nil
+            } else { reset() }
         } else if raw.isEmpty, afterSpace { raw = lastWord; shown = telex(raw) } else { reset() }
         afterSpace = false; return pass
     }
-    let punct = n == 1 && (".,;:!?'\"()/\\-=`".utf16.contains(buf[0]) || (!bracketKeys && "[]".utf16.contains(buf[0])))
+    // any printed non-letter ends the word (window_size, user@mail, word1), except [ ] { } when they type ơ ư
+    let punct = n == 1 && buf[0] > 32 && buf[0] < 127 && !Character(Unicode.Scalar(buf[0])!).isLetter
+        && !(bracketKeys && "[]{}".utf16.contains(buf[0]))
     if endCodes.contains(code) || punct {
         let restore = restoreWords && !raw.isEmpty && shouldRestore(raw)
         afterSpace = code == 49 && !raw.isEmpty && !restore  // a restored word shows raw, so Backspace must not reopen it

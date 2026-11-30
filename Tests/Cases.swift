@@ -45,6 +45,8 @@ let englishCases: [(String, String)] = [
     ("az", "az"), ("asz", "a"), ("asf", "à"), ("kw", "kw"), ("ew", "ew"), ("yw", "yw"), ("aiw", "aiw"), ("aiwa", "aiwa"),
     // â/ê/ô only where the cluster allows it; a frozen word keeps its tone where it was
     ("taojo", "tạoo"), ("keoo", "keoo"), ("oroooo", "ỏooo"), ("orooo", "ỏoo"), ("taojoo", "tạooo"),
+    // â/ê/ô never follow ư; Ww keeps the capital
+    ("wfaa", "ừaa"), ("uwaa", "ưaa"), ("Wwindows", "Windows"), ("Ww", "W"), ("gisww", "gíw"),
 ]
 
 // Cases kept from the earlier hand-written Tests/main.swift. `old` = tone style, `br` = bracketKeys.
@@ -66,6 +68,7 @@ let legacyCases: [Case] = {
         ("[", "ơ"), ("]", "ư"), ("{", "Ơ"), ("nh[", "nhơ"), ("m]a", "mưa"), ("m]as", "mứa"), ("ng][if", "người"), ("t]ngf", "từng"),
         ("t][ngf", "tường"), ("mua]", "mưa"), ("mua]s", "mứa"), ("]]", "]"), ("mua]]", "mua]"), ("]]]", "]]"), ("m]", "mư"),
         ("ho[", "hơ"), ("[[", "["), ("tho[ng", "thơng"),
+        ("ass[", "as["), ("{[", "{"), ("}]", "}"), ("[[a", "[a"), ("bajn[[", "bạn["), ("toois[[", "tối["), ("as{{", "á{"),
     ]
     return general.map { Case(keys: $0, want: $1, label: "general", old: false) }
         + oldStyle.map { Case(keys: $0, want: $1, label: "old-style", old: true) }

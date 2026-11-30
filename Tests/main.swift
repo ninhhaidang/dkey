@@ -39,6 +39,12 @@ for old in [true, false] {
     for s in syls { cases += Corpus.variants(s, old: old, skipped: &skipped) }
     if old { print("skipped variants: " + skipped.sorted { $0.key < $1.key }.map { "\($0.key) \($0.value)" }.joined(separator: ", ")) }
     bad += run(old ? "corpus-old" : "corpus-new", cases)
+    // a real Vietnamese word must never be put back to its keys at the end of the word (spec §6)
+    oldToneStyle = old; bracketKeys = false
+    let wrong = (cases + realWords).filter { shouldRestore($0.keys) }
+    for c in wrong.prefix(10) { print("  [restore-vn] \(c.keys) (\(c.want))") }
+    print("== restore-vn \(old ? "old" : "new"): \(wrong.isEmpty ? "ok" : "\(wrong.count) fail")")
+    bad += wrong.count
 }
 bad += run("real words", realWords.map { var c = $0; c.old = true; return c }
     + stylePairs.flatMap { [Case(keys: $0.0, want: $0.1, label: "style-old", old: true), Case(keys: $0.0, want: $0.2, label: "style-new", old: false)] })
@@ -48,8 +54,22 @@ bad += run("legacy", legacyCases)
 // Restore decision (spec §6): invalid at the end of the word AND the engine changed something.
 var restoreBad = 0
 for (k, want) in [("window", true), ("windows", true), ("google", true), ("text", true), ("first", false), ("test", false), ("boss", false),
-                  ("bosss", false), ("wwindows", false), ("ask", false), ("vieetj", false), ("users", false), ("clear", false), ("tieengs", false), ("asks", true), ("Ddawsk", false)]
+                  ("bosss", false), ("wwindows", false), ("ask", false), ("vieetj", false), ("users", true), ("clear", false), ("tieengs", false), ("asks", true), ("Ddawsk", false),
+                  // rime check: the base letters fit, the marked rime does not
+                  ("we", true), ("use", true), ("music", true), ("book", true), ("look", true), ("data", true), ("keep", true), ("safari", true),
+                  ("nginx", true), ("qas", true), ("Ddawk", false), ("Bucs", false), ("huow", false), ("ddaat", true),
+                  // a revert inside an English word is not deliberate
+                  ("express", true), ("message", true), ("office", true), ("error", true), ("ass", false), ("aff", false), ("xooong", false),
+                  // đ alone and capital abbreviations with Đ
+                  ("dd", false), ("Dd", false), ("DD", false), ("DDN", false), ("DDHQG", false), ("DDHY", false), ("ddn", true),
+                  // rare real rimes and oo loanwords stay; p final needs sắc/nặng at the end of the word
+                  ("uwmf", false), ("huwnf", false), ("khuaang", false), ("tuyps", false), ("ngoaps", false), ("oawpj", false),
+                  ("nhoepj", false), ("loengr", false), ("choecs", false), ("leeng", false), ("yeengr", false), ("soosoc", false),
+                  ("goofong", false), ("corp", true), ("mapf", true)]
 where shouldRestore(k) != want { restoreBad += 1; print("  [restore] \(k): got \(!want), want \(want)") }
+bracketKeys = true
+for k in ["cos[[", "ddaay[[", "muas]]", "tooi[["] where shouldRestore(k) { restoreBad += 1; print("  [restore] \(k) (brackets): got true, want false") }
+bracketKeys = false
 print("== restore: \(restoreBad == 0 ? "ok" : "\(restoreBad) fail")")
 bad += restoreBad
 
@@ -77,13 +97,18 @@ for old in [true, false] {
             if !r.isEmpty && telex(r) == x { continue }
             let (plain, key) = stripTone(x)
             let y = telex(rawKeys(plain) + key)
-            if !key.isEmpty, y != x, stripTone(y).0 == plain, stripTone(y).1 == key { unreachable += 1; continue }
+            // Backspace moves such a tone to where the engine puts it (hoá -> hóa), so tone keys keep working
+            if !key.isEmpty, y != x, stripTone(y).0 == plain, stripTone(y).1 == key, let r = retone(x), telex(r) == y { unreachable += 1; continue }
             if rawBad < 15 { print("  [raw] \(old ? "old" : "new") \(x): rawKeys=\(r) telex=\(telex(r))") }
             rawBad += 1
         }
     }
 }
-print("== raw: \(rawTotal) texts, \(rawBad) fail, \(unreachable) skipped (engine cannot show that tone position)")
+print("== raw: \(rawTotal) texts, \(rawBad) fail, \(unreachable) re-toned (engine puts that tone elsewhere, Backspace moves it)")
+oldToneStyle = true
+for (x, more, want) in [("hoá", "f", "hòa"), ("khoả", "f", "khòa"), ("toá", "n", "toán")] {
+    guard let r = retone(x), telex(r + more) == want else { rawBad += 1; print("  [retone] \(x) + \(more): \(retone(x).map { telex($0 + more) } ?? "nil"), want \(want)"); continue }
+}
 for x in ["as", "aw", "aa", "dd", "w", "windows", "boss", "ưindow", "gôgle", "tẽt", "Đắk", "thuơ", "Thuở", "KW"] {
     oldToneStyle = true
     if telex(rawKeys(x)) != x { rawBad += 1; print("  [raw] \(x): rawKeys=\(rawKeys(x))") }

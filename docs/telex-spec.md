@@ -83,14 +83,26 @@ Ngoài phạm vi: VNI/Simple Telex, từ điển tiếng Anh, nhớ ngôn ngữ 
 
 ## 6. Tự khôi phục từ sai (bật mặc định, có ô tắt)
 
-- **Phím kết thúc từ:** cách, Enter, Tab, Esc, mũi tên, và `` . , ; : ! ? ' " ( ) / \ - = ` ``.
-  - `[` và `]` cũng kết thúc từ, trừ khi bật tuỳ chọn `[ → ơ`.
+- **Phím kết thúc từ:** cách, Enter, Tab, Esc, mũi tên, và mọi ký tự in được không phải chữ cái (dấu câu, chữ số, `_ @ + < >`…).
+  - `window_size`, `google@gmail.com`, `window1` đều được khôi phục.
+  - `[ ] { }` cũng kết thúc từ, trừ khi bật tuỳ chọn `[ → ơ`.
 - **Điều kiện khôi phục:** từ **không** hợp lệ ở cuối từ và có ít nhất một biến đổi.
   - Khi đó thay chữ trên màn hình bằng đúng các phím đã gõ, rồi mới gửi phím kết thúc.
   - `windows → windows`, `google → google`, `text → text`, `first → first`.
+- **Âm tiết hợp lệ ở cuối từ** xét cả vần có dấu (danh sách `rimes` trong `Telex.swift`), không chỉ chữ cái gốc:
+  - `we → ưe`, `use → úe`, `music → muíc`, `book → bôk` không phải vần tiếng Việt, nên được khôi phục.
+  - Phụ âm cuối c, ch, p, t phải có dấu sắc hoặc nặng: `data → dât`, `corp → cỏp`, `mapf → màp` được khôi phục.
+  - `k` cuối chỉ đi với vần nhận được `c` và không có dấu mũ: `Đắk`, `Đăk`, `Búk` hợp lệ; `bôk` thì không.
+  - `ng` không đứng trước i/y/e/ê, `gh`/`ngh` chỉ đứng trước i/e/ê: `nginx → ngĩn` được khôi phục.
+  - `q` thiếu `u` không hợp lệ: `qas → qá` được khôi phục.
 - **Không khôi phục** từ vẫn là âm tiết hợp lệ. Chấp nhận các trường hợp:
-  - `test → tét`, `users → úe`
+  - `test → tét`, `post → pót`
   - `boss → bos`: lần `s` thứ hai là hoàn lại; muốn ra `boss` thì gõ `bosss`.
+- **Hoàn lại cố ý** (`ass`, `boss`, `wwindows`, `xooong`) không bị khôi phục, trừ khi đó là từ tiếng Anh:
+  - chữ còn dấu tiếng Việt: `express → êps` được khôi phục thành `express`;
+  - sau dấu thanh vừa huỷ còn nguyên âm: `message → mesage`, `office → ofice` được khôi phục thành `message`, `office`.
+- **`đ` đứng riêng và viết tắt in hoa có `Đ`** không bị khôi phục: `dd → đ`, `DDN → ĐN`, `DDHQG → ĐHQG`, `DDHY → ĐHY`.
+- Hoàn lại bằng `[[`/`]]` (khi bật `[ → ơ`) luôn là cố ý: `cos[[ → có[`.
 - **Bấm chuột:** chỉ kết thúc từ, không gửi gì.
 
 ## 7. Backspace
@@ -100,12 +112,13 @@ Ngoài phạm vi: VNI/Simple Telex, từ điển tiếng Anh, nhớ ngôn ngữ 
   - `vieet ⌫ tj → việt`
   - `hoas ⌫ n → hón`
 - **Điều kiện bất biến:** với mọi chữ x mà bộ gõ có thể hiện ra, `telex(raw(x)) == x`.
+- **Dấu ở vị trí bộ gõ không đặt** (kiểu cũ: `hoán ⌫` còn `hoá`, bộ gõ chỉ hiện `hóa`): dời dấu về chỗ bộ gõ đặt rồi gõ tiếp bình thường: `hoán ⌫ f → hòa`.
 - **Backspace mở khoá** từ đang bị khoá (mục 2 và 5) nếu phần còn lại hợp lệ.
-- **Xoá qua dấu cách** thì mở lại từ trước, như hiện nay: `vieet ␣ ⌫ j → việt`.
+- **Xoá qua dấu cách** thì mở lại từ trước, như hiện nay: `toan ␣ ⌫ s → toán`. (`vieet ␣` đã được khôi phục thành `vieet`, xem mục 6.)
 
 ## 8. Gửi phím vào ứng dụng
 
-- **Cách gửi:** gửi N lần Backspace (keycode 51), rồi một sự kiện mang chuỗi Unicode NFC.
+- **Cách gửi:** gửi N lần Backspace (keycode 51), rồi chuỗi Unicode NFC, mỗi sự kiện tối đa 20 ký tự UTF-16 (giới hạn của CGEvent).
 - **Mẹo chống gợi ý tự điền** (bật mặc định, có ô tắt):
   - Trước khi xoá lùi, gõ U+202F rồi xoá thêm một lần, để mất gợi ý đang được chọn trong thanh địa chỉ Chrome/Safari, Excel…
   - Không áp dụng khi chỉ cần thêm chữ, không cần xoá lùi.

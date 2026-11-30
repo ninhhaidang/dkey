@@ -35,7 +35,7 @@ private func circumflexTarget(_ u: [Unit], _ c: Character, marked: Bool = false)
         u[i].base == c && u[i].shape == (marked ? circumflex : "")
             && (i == e || ["ay", "au", "eu", "oi"].contains(String(c) + String(u[i + 1].base)))
             // â ê ô open the cluster or follow u (uâ uê uô), i/y (iê yê): tạo + o stays tạoo, not taộ
-            && (i <= v[0] || u[i - 1].base == "u" || (c == "e" && "iy".contains(u[i - 1].base)))
+            && (i <= v[0] || (u[i - 1].base == "u" && u[i - 1].shape.isEmpty) || (c == "e" && "iy".contains(u[i - 1].base)))
     }
 }
 
@@ -52,7 +52,7 @@ private func vowelRun(_ u: [Unit]) -> [Int]? {
 private let initials: Set<String> = ["", "b", "c", "ch", "d", "đ", "g", "gh", "gi", "h", "k", "kh", "l", "m", "n", "ng", "ngh",
                                       "nh", "p", "ph", "q", "qu", "r", "s", "t", "th", "tr", "v", "x"]
 private let clusters: Set<String> = ["a", "e", "i", "o", "u", "y", "ai", "ao", "au", "ay", "eo", "eu", "ia", "ie", "iu", "oa", "oe",
-                                     "oi", "ua", "ue", "ui", "uo", "uu", "uy", "ya", "ye", "oai", "oay", "oeo", "oao", "uai", "uay",
+                                     "oi", "oo", "ua", "ue", "ui", "uo", "uu", "uy", "ya", "ye", "oai", "oay", "oeo", "oao", "uai", "uay",
                                      "uoi", "uou", "uya", "uye", "uyu", "ieu", "yeu", "ueu"]
 
 // Tone keys only apply to a plausible Vietnamese syllable, so "clear" and "first" stay as typed.
@@ -61,12 +61,36 @@ private func spellOK(_ u: [Unit]) -> Bool {
     return initials.contains(String(u[..<f].map { $0.base })) && clusters.contains(String(v.map { u[$0].base }))
 }
 
+// Written rimes (vowels with their marks + final), the same list as Tests/Corpus.swift plus what follows qu/gi or no initial.
+private let rimes: Set<String> = Set("""
+    a ai ao au ay ac ach am an ang anh ap at  ă ăc ăm ăn ăng ăp ăt  â âc âm ân âng âp ât âu ây
+    e eo ec em en eng ep et  ê êc êch êm ên êng ênh êp êt êu
+    i ia ich im in inh ip it iu  iêc iêm iên iêng iêp iêt iêu
+    o oc oi om on ong op ot ooc oong  ô ôc ôi ôm ôn ông ôp ôt  ơ ơi ơm ơn ơp ơt
+    u uc ui um un ung up ut  ư ưa ưc ưi ưm ưn ưng ưp ưt ưu  y yêu yên yêm yêng yêt yp yt ynh ych
+    ua uôc uôi uôm uôn uông uôt  ươ ươc ươi ươm ươn ương ươp ươt ươu
+    oa oac oach oai oam oan oang oanh oao oap oat oay  oăc oăm oăn oăng oăp oăt  oe oec oech oem oen oeng oeo oep oet
+    uy uych uynh uyp uyt uyu uya uyên uyêt  uân uâng uât uây  uê uêch uênh uêu  uơ
+    """.split(whereSeparator: { $0 == " " || $0 == "\n" }).map { String($0).precomposedStringWithCanonicalMapping })
+
+// Is the finished word a real rime? Catches what the base letters alone miss: we = ưe, use = úe, book = bôk, data = dât.
+private func rimeOK(_ u: [Unit], _ v: [Int], _ tone: String) -> Bool {
+    let nuc = v.map { String(u[$0].base) + u[$0].shape }.joined().precomposedStringWithCanonicalMapping
+    let head = String(u[..<v[0]].map { $0.base }), fin = tail(u), front = "iyeê".contains(nuc.first!)
+    if head == "ng" && front || ["gh", "ngh"].contains(head) && !"ieê".contains(nuc.first!) { return false }  // ngi(nx), gho(st)
+    if fin == "k" { return rimes.contains(nuc + "c") && !nuc.contains { "âêô".contains($0) } }  // Đắk, Búk; not bôk
+    if ["c", "ch", "p", "t"].contains(fin), tone != toneMarks["s"], tone != toneMarks["j"] { return false }  // dât, cỏp
+    return rimes.contains(nuc + fin) || head == "gi" && rimes.contains("i" + nuc + fin)  // giêng, giết: the i is part of iê
+}
+
 // Can the word still become a valid syllable (complete: false), or is it one now (complete: true)?
 private func syllable(_ u: [Unit], _ tone: String, complete: Bool) -> Bool {
     func ok(_ set: Set<String>, _ x: String) -> Bool { complete ? set.contains(x) : set.contains { $0.hasPrefix(x) } }
     let b = { (r: ArraySlice<Unit>) in String(r.map { $0.base }) }
     guard let v = vowelRun(u), let f = v.first else { return !complete && ok(initials, b(u[...])) }
-    return initials.contains(b(u[..<f])) && ok(clusters, String(v.map { u[$0].base })) && ok(endings, tail(u)) && toneFits(u, tone)
+    let head = b(u[..<f])
+    return initials.contains(head) && ok(clusters, String(v.map { u[$0].base })) && ok(endings, tail(u)) && toneFits(u, tone)
+        && (!complete || (head != "q" && rimeOK(u, v, tone)))  // q alone is only half of qu
 }
 
 // Which vowels a w turns into ă/ơ/ư (spec §3). After th only the o of uo is hooked, so thuở can be typed.
@@ -95,27 +119,31 @@ private func toneIndex(_ u: [Unit]) -> Int? {
     return v[1]
 }
 
-private func engine(_ raw: String) -> (u: [Unit], tone: String, reverted: Bool, toneAt: Int?) {
+private func engine(_ raw: String) -> (u: [Unit], tone: String, reverted: Bool, toneAt: Int?, toneUndoneAt: Int?) {
     var u: [Unit] = []
     var tone = ""
     var frozen = false, reverted = false  // frozen: rest of the word is literal; reverted: user undid a transform on purpose
     var toneAt: Int?  // once frozen, literal letters must not move the tone: ỏo + oo = ỏooo, not oỏoo
+    var toneUndoneAt: Int?  // index of the literal letter left by undoing a tone (mess -> mes)
     var lastW: (idx: [Int], created: Bool, key: Character)?  // what the previous w/[/] changed, so a repeat can undo it
     for ch in raw {
-        let before = toneIndex(u)
+        var before = toneIndex(u)
         let prevW = lastW
         lastW = nil
         let c = Character(ch.lowercased()), up = ch.isUppercase
         let lit = Unit(base: c, upper: up, shape: "")
+        if frozen { u.append(lit); continue }
         if bracketKeys, "[]{}".contains(ch) {
             // [ = ơ, ] = ư. After a word they act like w on its o/u (mua] -> mưa); pressed twice they type themselves.
             let key: Character = "[{".contains(ch) ? "[" : "]"
             let base: Character = key == "[" ? "o" : "u"
             if let p = prevW, p.key == key {
-                if p.created { u.removeLast() } else { for i in p.idx { u[i].shape = "" } }
-                u.append(Unit(base: ch, upper: false, shape: ""))
-            } else if u.last?.base == ch {
-                u.append(Unit(base: ch, upper: false, shape: ""))
+                // [[ types [; Shift on the second press, or on a first press that made Ơ/Ư, gives {
+                let upper = (p.created ? u.removeLast().upper : false) || "{}".contains(ch)
+                if !p.created { for i in p.idx { u[i].shape = "" } }
+                let keyCh: Character = upper ? (key == "[" ? "{" : "}") : key
+                toneAt = toneIndex(u)  // measured without the ơ/ư just removed (bajn[[ = bạn[)
+                u.append(Unit(base: keyCh, upper: false, shape: "")); reverted = true; frozen = true
             } else if let e = lastVowel(u), endingOK(u), let i = {
                 var s = e
                 while s > 0, vowels.contains(u[s - 1].base) { s -= 1 }
@@ -127,9 +155,8 @@ private func engine(_ raw: String) -> (u: [Unit], tone: String, reverted: Bool, 
             }
             continue
         }
-        if frozen { u.append(lit); continue }
         if let t = toneMarks[c], lastVowel(u) != nil, endingOK(u), spellOK(u), toneFits(u, t) {
-            if tone == t { tone = ""; u.append(lit); reverted = true } else { tone = t }  // same key twice = undo
+            if tone == t { tone = ""; toneUndoneAt = u.count; u.append(lit); reverted = true } else { tone = t }  // same key twice = undo
         } else if c == "z", !tone.isEmpty {
             tone = ""
         } else if c == "d", let l = u.last, l.base == "d" {
@@ -144,8 +171,9 @@ private func engine(_ raw: String) -> (u: [Unit], tone: String, reverted: Bool, 
             u[i].shape = ""; u.append(lit); reverted = true  // aaa = aa
         } else if c == "w" {
             if let p = prevW, p.key == "w" {  // ww = undo, leaving one literal w ("windows" = wwindows)
-                if p.created { u.removeLast() } else { for i in p.idx { u[i].shape = "" } }
-                u.append(lit); reverted = true
+                var l = lit
+                if p.created { l.upper = u.removeLast().upper || up; before = toneIndex(u) } else { for i in p.idx { u[i].shape = "" } }  // Ww = W; gisww = gíw
+                u.append(l); reverted = true
             } else if let v = vowelRun(u), endingOK(u), case let h = wTargets(u, v).filter({ u[$0.0].shape != $0.1 }), !h.isEmpty {
                 for (i, shape) in h { u[i].shape = shape }
                 lastW = (h.map { $0.0 }, false, "w")
@@ -163,7 +191,7 @@ private func engine(_ raw: String) -> (u: [Unit], tone: String, reverted: Bool, 
         }
         if reverted || !syllable(u, tone, complete: false) { frozen = true; toneAt = before }
     }
-    return (u, tone, reverted, toneAt)
+    return (u, tone, reverted, toneAt, toneUndoneAt)
 }
 
 private func isGi(_ u: [Unit]) -> Bool { u.count > 1 && u[u.count - 1].base == "i" && u[u.count - 2].base == "g" }
@@ -181,10 +209,20 @@ private func render(_ u: [Unit], _ tone: String, _ at: Int? = nil) -> String {
 func telex(_ raw: String) -> String { let e = engine(raw); return render(e.u, e.tone, e.toneAt) }
 
 // §6: at the end of a word, put the typed keys back when the shown word is not a valid syllable and the engine changed
-// something. A deliberate revert (ass, wwindows) is what the user wanted, so it is not undone.
+// something. A deliberate revert (ass, boss, wwindows) is what the user wanted, so it is not undone; but a revert inside an
+// English word is not deliberate: one that still shows Vietnamese marks (express = êps) or an undone tone with a vowel
+// after it (message = mesage, office = ofice).
 func shouldRestore(_ raw: String) -> Bool {
     let e = engine(raw)
-    return !e.reverted && !syllable(e.u, e.tone, complete: true) && render(e.u, e.tone, e.toneAt) != raw
+    if e.reverted, bracketKeys, raw.contains(where: { "[]{}".contains($0) }) { return false }  // [[ = [ is always meant
+    if e.reverted {
+        let marked = !e.tone.isEmpty || e.u.contains { !$0.shape.isEmpty || $0.base == "đ" }
+        let vowelAfterUndo = e.toneUndoneAt.map { i in e.u[i...].contains { vowels.contains($0.base) } } ?? false
+        if !marked && !vowelAfterUndo { return false }
+    }
+    // đ alone (50.000 đ) and capital abbreviations with Đ (ĐN, ĐHQG, ĐHY) are meant
+    if e.u.contains(where: { $0.base == "đ" }), e.u.count == 1 || e.u.count > 1 && e.u.allSatisfy({ $0.upper }) { return false }
+    return !syllable(e.u, e.tone, complete: true) && render(e.u, e.tone, e.toneAt) != raw
 }
 
 // §7: canonical Telex keys for text the engine can show, so telex(rawKeys(x)) == x ("" if none is found).
@@ -217,10 +255,26 @@ func rawKeys(_ shown: String) -> String {
             var one = cand; one.insert(cand[i], at: i + 1)
             if telex(String(one)) == shown { return String(one) }
         }
+        if cand.count > 12 { continue }  // two inserted keys cost O(n³) telex calls, and no Vietnamese syllable is this long
         for i in cand.indices { for j in i..<cand.count {
             var two = cand; two.insert(cand[j], at: j + 1); two.insert(cand[i], at: i + 1)
             if telex(String(two)) == shown { return String(two) }
         } }
     }
     return ""
+}
+
+// Backspace can leave a tone where the engine never puts it (old style: hoán ⌫ = hoá, the engine shows hóa).
+// Keys for the same letters and tone at the engine's position, so editing goes on (hoá ⌫ f = hòa); nil if there is none.
+func retone(_ x: String) -> String? {
+    let toneKey: [UInt32: String] = [0x300: "f", 0x301: "s", 0x309: "r", 0x303: "x", 0x323: "j"]
+    var key = ""
+    let plain = String(String.UnicodeScalarView(x.decomposedStringWithCanonicalMapping.unicodeScalars.filter {
+        if let k = toneKey[$0.value] { key = k; return false }
+        return true
+    })).precomposedStringWithCanonicalMapping
+    let r = rawKeys(plain)
+    guard !key.isEmpty, !r.isEmpty, telex(r) == plain else { return nil }
+    let shown = telex(r + key)
+    return shown != plain && shown.count == x.count ? r + key : nil
 }
