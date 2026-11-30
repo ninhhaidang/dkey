@@ -10,8 +10,34 @@ var raw = "", shown = ""
 var tap: CFMachPort?
 let status = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
 
+// Toggle hotkey: modifiers + key code (key -1 = modifiers only, e.g. ⌃⇧). Saved in UserDefaults.
+let relevant: CGEventFlags = [.maskControl, .maskAlternate, .maskShift, .maskCommand]
+var hotkey: (mods: UInt64, key: Int64, label: String) = {
+    if let d = UserDefaults.standard.dictionary(forKey: "hotkey"), let m = d["mods"] as? Int, let k = d["key"] as? Int {
+        return (UInt64(m), Int64(k), d["label"] as? String ?? "")
+    }
+    return (CGEventFlags([.maskControl, .maskAlternate]).rawValue, 49, "Space")
+}()
+var recording = false
+var peak: UInt64 = 0, dirty = false  // modifiers seen in the current press; dirty = a normal key was hit meanwhile
+let hotkeyItem = NSMenuItem()
+
+func symbols(_ m: UInt64) -> String {
+    let f = CGEventFlags(rawValue: m)
+    return (f.contains(.maskControl) ? "⌃" : "") + (f.contains(.maskAlternate) ? "⌥" : "")
+        + (f.contains(.maskShift) ? "⇧" : "") + (f.contains(.maskCommand) ? "⌘" : "")
+}
+func refreshHotkeyItem() { hotkeyItem.title = "Phím chuyển ngôn ngữ… (hiện tại: \(symbols(hotkey.mods))\(hotkey.label))" }
+func saveHotkey(mods: UInt64, key: Int64, label: String) {
+    hotkey = (mods, key, label); recording = false
+    UserDefaults.standard.set(["mods": Int(mods), "key": Int(key), "label": label], forKey: "hotkey")
+    refreshHotkeyItem(); refreshTitle()
+}
+
 func reset() { raw = ""; shown = "" }
-func refreshTitle() { status.button?.title = enabled ? "V" : "E" }
+func refreshTitle() {  // "!" = no permission yet, "⌨" = waiting for a new hotkey
+    status.button?.title = tap == nil ? "!" : recording ? "⌨" : (enabled ? "V" : "E")
+}
 func toggle() { enabled.toggle(); reset(); refreshTitle() }
 
 func send(backspaces: Int, text: String) {
@@ -36,12 +62,37 @@ let callback: CGEventTapCallBack = { _, type, event, _ in
         return pass
     }
     if event.getIntegerValueField(.eventSourceUserData) == marker { return pass }
-    if type != .keyDown { reset(); return pass }  // mouse click moves the caret: word is over
-
     let flags = event.flags
-    if event.getIntegerValueField(.keyboardEventKeycode) == 49, flags.contains(.maskControl), flags.contains(.maskAlternate) {
-        toggle(); return nil  // ⌃⌥Space
+    let mods = flags.rawValue & relevant.rawValue
+
+    if type == .flagsChanged {  // modifier-only hotkeys fire on release, if no other key was pressed meanwhile
+        if mods != 0 {
+            if peak == 0 { dirty = false }
+            peak |= mods
+        } else {
+            if peak != 0, !dirty {
+                if recording { saveHotkey(mods: peak, key: -1, label: "") }
+                else if hotkey.key == -1, peak == hotkey.mods { toggle() }
+            }
+            peak = 0; dirty = false
+        }
+        return pass
     }
+    if type != .keyDown { reset(); return pass }  // mouse click moves the caret: word is over
+    dirty = true
+
+    let code = event.getIntegerValueField(.keyboardEventKeycode)
+    if recording {
+        if code == 53 { recording = false; refreshTitle() }  // Esc cancels
+        else if mods != 0 {
+            var l = [UniChar](repeating: 0, count: 4), n = 0
+            event.keyboardGetUnicodeString(maxStringLength: 4, actualStringLength: &n, unicodeString: &l)
+            let label = code == 49 ? "Space" : n > 0 ? String(utf16CodeUnits: l, count: n).uppercased() : "key\(code)"
+            saveHotkey(mods: mods, key: code, label: label)
+        }
+        return nil  // swallow everything while recording
+    }
+    if code == hotkey.key, mods == hotkey.mods { toggle(); return nil }
     guard enabled else { return pass }
     if !flags.intersection([.maskCommand, .maskControl, .maskAlternate]).isEmpty { reset(); return pass }
 
@@ -58,27 +109,57 @@ let callback: CGEventTapCallBack = { _, type, event, _ in
     return nil
 }
 
-final class Handler: NSObject { @objc func toggleItem() { toggle() } }
+final class Handler: NSObject {
+    @objc func toggleItem() { toggle() }
+    @objc func recordHotkey() { recording = true; peak = 0; dirty = false; refreshTitle() }
+    // Left click toggles the language; right click opens the menu.
+    @objc func statusClick() {
+        if NSApp.currentEvent?.type == .rightMouseUp {
+            status.menu = menu
+            status.button?.performClick(nil)  // pops the menu up under the icon
+            status.menu = nil                 // so the next left click reaches statusClick again
+        } else { toggle() }
+    }
+}
 let handler = Handler()
 
 let app = NSApplication.shared
 app.setActivationPolicy(.accessory)
 
 let menu = NSMenu()
-let toggleItem = NSMenuItem(title: "Bật/tắt tiếng Việt (⌃⌥Space)", action: #selector(Handler.toggleItem), keyEquivalent: "")
-toggleItem.target = handler
-menu.addItem(toggleItem)
-menu.addItem(NSMenuItem(title: "Thoát", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
-status.menu = menu
+func item(_ title: String, _ action: Selector, key: String = "") -> NSMenuItem {
+    let i = NSMenuItem(title: title, action: action, keyEquivalent: key)
+    i.target = handler
+    return i
+}
+menu.addItem(item("Chuyển ngôn ngữ", #selector(Handler.toggleItem)))
+
+let settingsMenu = NSMenu()
+hotkeyItem.action = #selector(Handler.recordHotkey)
+hotkeyItem.target = handler
+refreshHotkeyItem()
+settingsMenu.addItem(hotkeyItem)
+let settingsItem = NSMenuItem(title: "Cài đặt", action: nil, keyEquivalent: "")
+settingsItem.submenu = settingsMenu
+menu.addItem(settingsItem)
+
+menu.addItem(.separator())
+let quitItem = NSMenuItem(title: "Thoát", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+menu.addItem(quitItem)
+
+status.button?.target = handler
+status.button?.action = #selector(Handler.statusClick)
+status.button?.sendAction(on: [.leftMouseUp, .rightMouseUp])
 refreshTitle()
 
 // Ask for Accessibility, then keep retrying until the user grants it (no relaunch needed).
 _ = AXIsProcessTrustedWithOptions(["AXTrustedCheckOptionPrompt": true] as CFDictionary)
-let mask = (1 << CGEventType.keyDown.rawValue) | (1 << CGEventType.leftMouseDown.rawValue) | (1 << CGEventType.rightMouseDown.rawValue)
+_ = CGRequestListenEventAccess()
+let mask = (1 << CGEventType.keyDown.rawValue) | (1 << CGEventType.leftMouseDown.rawValue) | (1 << CGEventType.rightMouseDown.rawValue) | (1 << CGEventType.flagsChanged.rawValue)
 Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { timer in
     guard let t = CGEvent.tapCreate(tap: .cgSessionEventTap, place: .headInsertEventTap, options: .defaultTap,
                                     eventsOfInterest: CGEventMask(mask), callback: callback, userInfo: nil) else { return }
-    tap = t
+    tap = t; refreshTitle()
     CFRunLoopAddSource(CFRunLoopGetMain(), CFMachPortCreateRunLoopSource(nil, t, 0), .commonModes)
     CGEvent.tapEnable(tap: t, enable: true)
     timer.invalidate()

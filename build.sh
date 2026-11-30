@@ -16,5 +16,7 @@ cat > dKey.app/Contents/Info.plist <<'PL'
 <key>LSUIElement</key><true/>
 </dict></plist>
 PL
-codesign --force --sign - dKey.app
+# A stable identity keeps the Accessibility grant across rebuilds; falls back to ad-hoc.
+ID=$(security find-identity -v -p codesigning | sed -n 's/.*"\(Apple Development[^"]*\)".*/\1/p' | head -1)
+codesign --force --sign "${ID:--}" dKey.app
 echo "built dKey.app (drag it to /Applications)"
