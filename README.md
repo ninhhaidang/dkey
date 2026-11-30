@@ -57,7 +57,7 @@ Chi tiết từng quy tắc có trong [đặc tả Telex của dKey](docs/telex-
 
 ### Phím tắt chuyển Việt / Anh
 
-Mặc định là **⌃⌥Space**. Bạn có thể đổi sang tổ hợp bất kỳ, kể cả tổ hợp chỉ gồm phím bổ trợ như **⌃⇧**. Với tổ hợp chỉ gồm phím bổ trợ:
+Mặc định là **⌃⇧** (Control + Shift). Bạn có thể đổi sang tổ hợp bất kỳ, như **⌃⌥Space**. Với tổ hợp chỉ gồm phím bổ trợ:
 
 - Bấm nhanh ⌃⇧ rồi thả là đổi một lần.
 - Giữ ⌃ rồi nhấp nhả ⇧ thì mỗi lần nhả ⇧ là đổi một lần.
@@ -88,7 +88,7 @@ Mỗi ngày dKey kiểm tra GitHub một lần. Khi có bản mới, biểu tư�
 3. Mở dKey. Lần đầu mở, macOS sẽ chặn vì app chưa được Apple notarize. Xem cách mở ở [Câu hỏi thường gặp](#câu-hỏi-thường-gặp) bên dưới.
 4. Cấp quyền **Trợ năng** (Accessibility) để dKey đọc được phím bạn gõ. Bấm biểu tượng dKey trên thanh menu, chọn **Cấp quyền Trợ năng…**, rồi bật dKey trong danh sách.
 
-Xong. dKey bật sẵn chế độ tiếng Việt, bấm **⌃⌥Space** để chuyển sang tiếng Anh và ngược lại.
+Xong. dKey bật sẵn chế độ tiếng Việt, bấm **⌃⇧** để chuyển sang tiếng Anh và ngược lại.
 
 ## Câu hỏi thường gặp
 

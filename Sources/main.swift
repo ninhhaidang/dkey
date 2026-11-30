@@ -17,7 +17,7 @@ var hotkey: (mods: UInt64, key: Int64, label: String) = {
     if let d = UserDefaults.standard.dictionary(forKey: "hotkey"), let m = d["mods"] as? Int, let k = d["key"] as? Int {
         return (UInt64(m), Int64(k), d["label"] as? String ?? "")
     }
-    return (CGEventFlags([.maskControl, .maskAlternate]).rawValue, 49, "Space")
+    return (CGEventFlags([.maskControl, .maskShift]).rawValue, -1, "")
 }()
 var recording = false
 UserDefaults.standard.register(defaults: ["oldTone": true, "restoreWords": true, "fixAutocomplete": true])  // hòa, thủy unless the user chose otherwise
@@ -222,22 +222,23 @@ let app = NSApplication.shared
 app.setActivationPolicy(.accessory)
 applySavedIcon()
 
-func item(_ title: String, _ action: Selector, key: String = "", target: AnyObject? = handler) -> NSMenuItem {
+func item(_ title: String, _ action: Selector, key: String = "", icon: String, target: AnyObject? = handler) -> NSMenuItem {
     let i = NSMenuItem(title: title, action: action, keyEquivalent: key)
     i.target = target
+    i.image = NSImage(systemSymbolName: icon, accessibilityDescription: nil)
     return i
 }
 func buildMenu() -> NSMenu {
     let m = NSMenu()
     if tap == nil {
-        m.addItem(item("Cấp quyền Trợ năng…", #selector(Handler.openAccessibility)))
+        m.addItem(item("Cấp quyền Trợ năng…", #selector(Handler.openAccessibility), icon: "hand.raised"))
         let note = NSMenuItem(title: "dKey cần quyền này để đọc phím bạn gõ.", action: nil, keyEquivalent: "")
         note.isEnabled = false
         note.attributedTitle = NSAttributedString(string: note.title, attributes: [.font: NSFont.menuFont(ofSize: 11), .foregroundColor: NSColor.secondaryLabelColor])
         m.addItem(note)
         m.addItem(.separator())
     }
-    let vi = item("Tiếng Việt", #selector(Handler.toggleItem))
+    let vi = item("Tiếng Việt", #selector(Handler.toggleItem), icon: "character.bubble")
     vi.state = enabled ? .on : .off
     if tap == nil { vi.action = nil }  // no action = greyed out
     // Display only: the tap swallows the hotkey before AppKit sees it, and an accessory app has no main menu to fire it.
@@ -250,11 +251,11 @@ func buildMenu() -> NSMenu {
     }
     m.addItem(vi)
     m.addItem(.separator())
-    m.addItem(item("Cài đặt…", #selector(Handler.openSettings), key: ","))
+    m.addItem(item("Cài đặt…", #selector(Handler.openSettings), key: ",", icon: "gearshape"))
     m.addItem(item(pendingUpdate.map { "Có bản cập nhật \($0)…" } ?? "Kiểm tra cập nhật…",
-                   #selector(SPUStandardUpdaterController.checkForUpdates(_:)), target: updater))
+                   #selector(SPUStandardUpdaterController.checkForUpdates(_:)), icon: "arrow.down.circle", target: updater))
     m.addItem(.separator())
-    m.addItem(item("Thoát dKey", #selector(NSApplication.terminate(_:)), key: "q", target: NSApp))
+    m.addItem(item("Thoát dKey", #selector(NSApplication.terminate(_:)), key: "q", icon: "power", target: NSApp))
     return m
 }
 

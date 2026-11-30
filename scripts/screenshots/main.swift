@@ -7,8 +7,8 @@ import SwiftUI
 var oldToneStyle = true, bracketKeys = false, restoreWords = true, fixAutocomplete = true
 var tap: CFMachPort? = CFMachPortCreate(nil, { _, _, _, _ in }, nil, nil)  // non-nil: shows "Đã cấp"
 var recording = false
-var hotkey: (mods: UInt64, key: Int64, label: String) = (0, 49, "Space")
-func symbols(_ m: UInt64) -> String { "⌃⌥" }
+var hotkey: (mods: UInt64, key: Int64, label: String) = (0, -1, "")
+func symbols(_ m: UInt64) -> String { "⌃⇧" }
 final class H { func recordHotkey() {} }
 let handler = H()
 
