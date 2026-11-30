@@ -75,11 +75,13 @@ func refreshTitle() {  // warning triangle = no permission yet; V/E box blinks w
 }
 func toggle() { enabled.toggle(); reset(); refreshTitle() }
 
-func send(backspaces: Int, text: String) {
+// Posted through the tap proxy: inserted right after the key being handled, so a key typed fast and already queued
+// (e.g. "p" right after the "s" of "tieesp") can't reach the app before our edit ("ttiế" bug).
+func send(_ proxy: CGEventTapProxy, backspaces: Int, text: String) {
     let src = CGEventSource(stateID: .privateState)
     func post(_ e: CGEvent?) {
         e?.setIntegerValueField(.eventSourceUserData, value: marker)
-        e?.post(tap: .cgSessionEventTap)
+        e?.tapPostEvent(proxy)
     }
     func type(_ t: String) {
         let chars = Array(t.utf16)
@@ -95,7 +97,7 @@ func send(backspaces: Int, text: String) {
     type(text)
 }
 
-let callback: CGEventTapCallBack = { _, type, event, _ in
+let callback: CGEventTapCallBack = { proxy, type, event, _ in
     let pass = Unmanaged.passUnretained(event)
     if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
         if let tap { CGEvent.tapEnable(tap: tap, enable: true) }
@@ -151,9 +153,9 @@ let callback: CGEventTapCallBack = { _, type, event, _ in
         afterSpace = code == 49 && !raw.isEmpty && !restore  // a restored word shows raw, so Backspace must not reopen it
         if afterSpace { lastWord = raw }
         if restore, let copy = event.copy() {
-            send(backspaces: shown.count, text: raw)
+            send(proxy, backspaces: shown.count, text: raw)
             copy.setIntegerValueField(.eventSourceUserData, value: marker)
-            copy.post(tap: .cgSessionEventTap)  // after the text, so the order is backspaces, raw, key
+            copy.tapPostEvent(proxy)  // after the text, so the order is backspaces, raw, key
             reset(); return nil
         }
         reset(); return pass
@@ -165,7 +167,7 @@ let callback: CGEventTapCallBack = { _, type, event, _ in
     raw.append(Character(s))
     let new = telex(raw)
     if new == shown + String(Character(s)) { shown = new; return pass }  // nothing to rewrite
-    send(backspaces: shown.count, text: new)
+    send(proxy, backspaces: shown.count, text: new)
     shown = new
     return nil
 }
