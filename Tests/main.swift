@@ -13,7 +13,7 @@ oldToneStyle = true
 for (i, o) in [("nguyj", "ngụy"), ("huyf", "hùy"), ("hoaf", "hòa"), ("khoer", "khỏe"), ("huynhf", "huỳnh"), ("quys", "quý"), ("toans", "toán")]
 where telex(i) != o { print("FAIL old-style \(i): got \(telex(i)), want \(o)"); bad += 1 }
 bracketKeys = true
-for (i, o) in [("[", "ơ"), ("]", "ư"), ("{", "Ơ"), ("nh[", "nhơ"), ("m]a", "mưa"), ("m]as", "mứa"), ("ng][if", "người"), ("t]ngf", "từng"), ("t][ngf", "tường")]
+for (i, o) in [("[", "ơ"), ("]", "ư"), ("{", "Ơ"), ("nh[", "nhơ"), ("m]a", "mưa"), ("m]as", "mứa"), ("ng][if", "người"), ("t]ngf", "từng"), ("t][ngf", "tường"), ("mua]", "mưa"), ("mua]s", "mứa"), ("]]", "]"), ("mua]]", "mua]"), ("]]]", "]]"), ("m]", "mư"), ("ho[", "hơ"), ("[[", "["), ("tho[ng", "thơng")]
 where telex(i) != o { print("FAIL brackets \(i): got \(telex(i)), want \(o)"); bad += 1 }
 bracketKeys = false
 if telex("[") != "[" { print("FAIL brackets off"); bad += 1 }

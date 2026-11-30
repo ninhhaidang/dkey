@@ -54,14 +54,30 @@ private func toneIndex(_ u: [Unit]) -> Int? {
 func telex(_ raw: String) -> String {
     var u: [Unit] = []
     var tone = ""
-    var lastW: (idx: [Int], created: Bool)?  // what the previous keystroke's w changed, so ww can undo it
+    var lastW: (idx: [Int], created: Bool, key: Character)?  // what the previous w/[/] changed, so a repeat can undo it
     for ch in raw {
         let prevW = lastW
         lastW = nil
         let c = Character(ch.lowercased()), up = ch.isUppercase
         let lit = Unit(base: c, upper: up, shape: "")
         if bracketKeys, "[]{}".contains(ch) {
-            u.append(Unit(base: "[{".contains(ch) ? "o" : "u", upper: "{}".contains(ch), shape: horn))
+            // [ = ơ, ] = ư. After a word they act like w on its o/u (mua] -> mưa); pressed twice they type themselves.
+            let key: Character = "[{".contains(ch) ? "[" : "]"
+            let base: Character = key == "[" ? "o" : "u"
+            if let p = prevW, p.key == key {
+                if p.created { u.removeLast() } else { for i in p.idx { u[i].shape = "" } }
+                u.append(Unit(base: ch, upper: false, shape: ""))
+            } else if u.last?.base == ch {
+                u.append(Unit(base: ch, upper: false, shape: ""))
+            } else if let e = lastVowel(u), endingOK(u), let i = {
+                var s = e
+                while s > 0, vowels.contains(u[s - 1].base) { s -= 1 }
+                return (s...e).last { u[$0].base == base && u[$0].shape.isEmpty && !(base == "u" && $0 > 0 && u[$0 - 1].base == "q") }
+            }() {
+                u[i].shape = horn; lastW = ([i], false, key)
+            } else {
+                u.append(Unit(base: base, upper: "{}".contains(ch), shape: horn)); lastW = ([u.count - 1], true, key)
+            }
             continue
         }
         if let t = toneMarks[c], lastVowel(u) != nil, endingOK(u) {
@@ -75,7 +91,7 @@ func telex(_ raw: String) -> String {
         } else if let i = circumflexTarget(u, c) {
             u[i].shape = circumflex  // reaches back over other letters: nhán + a -> nhấn, đay + a -> đây
         } else if c == "w" {
-            if let p = prevW {  // ww = undo, leaving one literal w ("windows" = wwindows)
+            if let p = prevW, p.key == "w" {  // ww = undo, leaving one literal w ("windows" = wwindows)
                 if p.created { u.removeLast() } else { for i in p.idx { u[i].shape = "" } }
                 u.append(lit)
             } else if let e = lastVowel(u), endingOK(u) {
@@ -85,17 +101,17 @@ func telex(_ raw: String) -> String {
                 // a "u" right after "q" is a consonant, so qua+w stays quă
                 let freeU = { (i: Int) in u[i].base == "u" && !(i > 0 && u[i - 1].base == "q") }
                 if let i = cluster.dropLast().first(where: { freeU($0) && u[$0 + 1].base == "o" }) {
-                    u[i].shape = horn; u[i + 1].shape = horn; lastW = ([i, i + 1], false)  // ươ (ươi, ươu, ươc...)
+                    u[i].shape = horn; u[i + 1].shape = horn; lastW = ([i, i + 1], false, "w")  // ươ (ươi, ươu, ươc...)
                 } else if let i = cluster.dropLast().first(where: { freeU($0) && u[$0 + 1].base == "a" }) {
-                    u[i].shape = horn; lastW = ([i], false)  // ưa
+                    u[i].shape = horn; lastW = ([i], false, "w")  // ưa
                 } else if u[e].base == "a" {
-                    u[e].shape = breve; lastW = ([e], false)
+                    u[e].shape = breve; lastW = ([e], false, "w")
                 } else if let i = cluster.last(where: { "ou".contains(u[$0].base) }) {
-                    u[i].shape = horn; lastW = ([i], false)  // ơi, ưi...
+                    u[i].shape = horn; lastW = ([i], false, "w")  // ơi, ưi...
                 } else { u.append(lit) }
             } else if lastVowel(u) == nil, u.last?.base != "w" {
                 u.append(Unit(base: "u", upper: up, shape: horn))  // lone w -> ư
-                lastW = ([u.count - 1], true)
+                lastW = ([u.count - 1], true, "w")
             } else { u.append(lit) }
         } else {
             u.append(lit)
