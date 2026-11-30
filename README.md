@@ -11,6 +11,7 @@
 [![Lượt tải](https://img.shields.io/github/downloads/ninhhaidang/dkey/total?label=l%C6%B0%E1%BB%A3t%20t%E1%BA%A3i)](https://github.com/ninhhaidang/dkey/releases)
 ![macOS 14+](https://img.shields.io/badge/macOS-14%2B-000000?logo=apple)
 ![Apple Silicon](https://img.shields.io/badge/Apple%20Silicon-M1%2B-555555)
+[![Giấy phép MIT](https://img.shields.io/badge/gi%E1%BA%A5y%20ph%C3%A9p-MIT-blue)](LICENSE)
 
 [**⬇ Tải dKey**](https://github.com/ninhhaidang/dkey/releases/latest) · [Tính năng](#tính-năng) · [Cài đặt](#cài-đặt) · [Câu hỏi thường gặp](#câu-hỏi-thường-gặp)
 
@@ -165,3 +166,7 @@ Nếu dKey giúp ích cho bạn, hãy tặng repo một ⭐ hoặc mời mình m
 ## Cảm ơn
 
 Cách gõ của dKey được đối chiếu với [OpenKey](https://github.com/tuyenvm/OpenKey).
+
+## Giấy phép
+
+dKey là phần mềm mã nguồn mở theo [giấy phép MIT](LICENSE).

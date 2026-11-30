@@ -17,8 +17,8 @@ cat > dKey.app/Contents/Info.plist <<'PL'
 <key>CFBundleName</key><string>dKey</string>
 <key>CFBundleExecutable</key><string>dKey</string>
 <key>CFBundleIconFile</key><string>AppIcon</string>
-<key>CFBundleShortVersionString</key><string>1.0.1</string>
-<key>CFBundleVersion</key><string>2</string>
+<key>CFBundleShortVersionString</key><string>1.0.2</string>
+<key>CFBundleVersion</key><string>3</string>
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>LSUIElement</key><true/>
 </dict></plist>
