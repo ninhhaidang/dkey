@@ -14,7 +14,7 @@ Bật dKey (chế độ V), gõ từng dòng trong mỗi app. Điền OK hoặc 
 | `vieet`, ⌫, `tj` | `việt` |
 | `vieet`, ␣, ⌫, `j` | `việt` (mở lại từ cũ) |
 | `window`, ␣, ⌫ | `window` (chỉ xoá dấu cách, không mở lại từ) |
-| `Ddawks Lawks` | `Đắk Lắk` |
+| `Ddawsk Lawsk` | `Đắk Lắk` |
 | `hoaf` (kiểu cũ, mặc định) | `hòa` |
 | `hoaf` (bỏ chọn kiểu cũ trong Cài đặt) | `hoà` |
 

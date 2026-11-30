@@ -48,7 +48,7 @@ bad += run("legacy", legacyCases)
 // Restore decision (spec §6): invalid at the end of the word AND the engine changed something.
 var restoreBad = 0
 for (k, want) in [("window", true), ("windows", true), ("google", true), ("text", true), ("first", false), ("test", false), ("boss", false),
-                  ("bosss", false), ("wwindows", false), ("ask", false), ("vieetj", false), ("users", false), ("clear", false), ("tieengs", false)]
+                  ("bosss", false), ("wwindows", false), ("ask", false), ("vieetj", false), ("users", false), ("clear", false), ("tieengs", false), ("asks", true), ("Ddawsk", false)]
 where shouldRestore(k) != want { restoreBad += 1; print("  [restore] \(k): got \(!want), want \(want)") }
 print("== restore: \(restoreBad == 0 ? "ok" : "\(restoreBad) fail")")
 bad += restoreBad

@@ -65,8 +65,9 @@ Ngoài phạm vi: VNI/Simple Telex, từ điển tiếng Anh, nhớ ngôn ngữ 
 - Không bắt buộc c/k, g/gh, ng/ngh theo nguyên âm, để gõ được `Bắc Kạn`, `Kon Tum`.
 
 **Phụ âm cuối:** (rỗng), c, ch, **k**, m, n, ng, nh, p, t.
-- `k` cuối là ngoại lệ so với OpenKey, để gõ `ddawks → đắk`, `Lawks → Lắk`.
-- Hệ quả: `ask → ák`. Muốn ra `ask` thì gõ `assk`.
+- `k` cuối là ngoại lệ so với OpenKey, để gõ `ddawsk → đắk`, `Lawsk → Lắk`.
+- Dấu phải gõ **trước** `k`: sau `k` cuối không phím dấu nào có tác dụng (`ddawks → đăks`, được khôi phục khi kết thúc từ).
+- Hệ quả: `ask → ák`. Muốn ra `ask` thì gõ `assk`. `asks` được khôi phục thành `asks`.
 
 **Dấu thanh với c, ch, k, t cuối:** chỉ nhận sắc hoặc nặng.
 - `tachs → tách`

@@ -4,7 +4,7 @@ import Foundation
 let realWordText = """
 xin=xin chaof=chào camr=cảm own=ơn tooi=tôi laf=là mootj=một hai=hai ba=ba boons=bốn nawm=năm saus=sáu bayr=bảy tams=tám
 chins=chín muwowif=mười trawm=trăm nghinf=nghìn nguwowif=người truwowngf=trường nghieeng=nghiêng khuya=khuya quyeenf=quyền
-giuwowngf=giường Vieetj=Việt Nam=Nam Haf=Hà Nooij=Nội Ddaf=Đà Nawngx=Nẵng Huees=Huế Saif=Sài Gonf=Gòn Ddawks=Đắk Lawks=Lắk
+giuwowngf=giường Vieetj=Việt Nam=Nam Haf=Hà Nooij=Nội Ddaf=Đà Nawngx=Nẵng Huees=Huế Saif=Sài Gonf=Gòn Ddawsk=Đắk Lawsk=Lắk
 Bawcs=Bắc Kajn=Kạn Kon=Kon Tum=Tum Ddieenj=Điện Bieen=Biên Phus=Phú Quoocs=Quốc Nguyeenx=Nguyễn Traanf=Trần Lee=Lê Phamj=Phạm
 Hoangf=Hoàng Huynhf=Huỳnh Vux=Vũ Vox=Võ Ddawngj=Đặng Buif=Bùi Ddoox=Đỗ Ddoongf=Đồng Ddaf=Đà Lajt=Lạt
 nguyeenx=nguyễn khuyur=khuỷu thuowr=thuở dduwowcj=được dduwocj=được dduowcj=được giuwax=giữa quoocs=quốc giwf=giừ
@@ -38,7 +38,7 @@ let stylePairs: [(String, String, String)] = [
 // English / non-Vietnamese and the revert/freeze rules (live telex() output, spec §2, §3, §5, §6).
 let englishCases: [(String, String)] = [
     ("clear", "clear"), ("first", "first"), ("kids", "kids"), ("class", "class"), ("clas", "clas"),
-    ("test", "tét"), ("boss", "bos"), ("bosss", "boss"), ("ask", "ák"), ("assk", "ask"), ("users", "úe"),
+    ("test", "tét"), ("boss", "bos"), ("bosss", "boss"), ("ask", "ák"), ("assk", "ask"), ("asks", "áks"), ("Ddawks", "Đăks"), ("Lawsk", "Lắk"), ("users", "úe"),
     ("chatf", "chatf"), ("hocx", "hocx"), ("bichr", "bichr"), ("google", "gôgle"), ("tachs", "tách"), ("mapf", "màp"),
     ("aaa", "aa"), ("eee", "ee"), ("ooo", "oo"), ("ddd", "dd"), ("aww", "aw"), ("oww", "ow"), ("uww", "uw"), ("ww", "w"),
     ("ass", "as"), ("aff", "af"), ("ajj", "aj"), ("asss", "ass"), ("aaaa", "aaa"), ("dddd", "ddd"), ("xooong", "xoong"),

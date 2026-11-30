@@ -19,7 +19,8 @@ private let circumflex = "\u{302}", breve = "\u{306}", horn = "\u{31B}"
 private func lastVowel(_ u: [Unit]) -> Int? { u.lastIndex { vowels.contains($0.base) } }
 
 // Tone/w keys only count when what follows the last vowel is a legal Vietnamese ending ("kids" stays "kids").
-private func endingOK(_ u: [Unit]) -> Bool { lastVowel(u) == nil || endings.contains(tail(u)) }
+// Final k (Đắk Lắk) is typed after the tone, so no key reaches back over it: "asks" stays "asks".
+private func endingOK(_ u: [Unit]) -> Bool { lastVowel(u) == nil || (tail(u) != "k" && endings.contains(tail(u))) }
 private func tail(_ u: [Unit]) -> String { lastVowel(u).map { String(u[($0 + 1)...].map { $0.base }) } ?? "" }
 // c, ch, k, t endings only take sắc or nặng ("chatf" stays as typed)
 private func toneFits(_ u: [Unit], _ t: String) -> Bool { !["c", "ch", "k", "t"].contains(tail(u)) || t.isEmpty || t == toneMarks["s"] || t == toneMarks["j"] }
