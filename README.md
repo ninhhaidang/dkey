@@ -136,6 +136,7 @@ open dKey.app
 swiftc -O Sources/Telex.swift Sources/Hotkey.swift Tests/*.swift -o /tmp/dkey-tests && /tmp/dkey-tests
 
 scripts/screenshots.sh      # chụp lại ảnh trong docs/images
+scripts/make-dmg.sh         # đóng gói build/rel/dKey-x.y.z.dmg để phát hành
 ```
 
 | Thư mục | Nội dung |
