@@ -21,6 +21,18 @@ private func endingOK(_ u: [Unit]) -> Bool {
     return endings.contains(String(u[(i + 1)...].map { $0.base }))
 }
 
+// Which vowel a/e/o typed now should turn into â/ê/ô: the matching one in the last vowel cluster,
+// if it is the last vowel or sits before y/u/i in a valid pair (ây, âu, êu, ôi).
+private func circumflexTarget(_ u: [Unit], _ c: Character) -> Int? {
+    guard "aeo".contains(c), let e = lastVowel(u), endingOK(u) else { return nil }
+    var s = e
+    while s > 0, vowels.contains(u[s - 1].base) { s -= 1 }
+    return (s...e).last { i in
+        u[i].base == c && u[i].shape.isEmpty
+            && (i == e || ["ay", "au", "eu", "oi"].contains(String(c) + String(u[i + 1].base)))
+    }
+}
+
 private func toneIndex(_ u: [Unit]) -> Int? {
     guard let end = lastVowel(u) else { return nil }
     var v = [end]
@@ -54,8 +66,8 @@ func telex(_ raw: String) -> String {
             u[u.count - 1].base = "đ"
         } else if c == "d", u.count > 1, u[0].base == "d", lastVowel(u) != nil, endingOK(u) {
             u[0].base = "đ"  // d typed at the end of the word reaches back to the initial d: dây + d -> đây
-        } else if "aeo".contains(c), let e = lastVowel(u), u[e].base == c, u[e].shape.isEmpty, endingOK(u) {
-            u[e].shape = circumflex  // also after the final consonant: nhán + a -> nhấn
+        } else if let i = circumflexTarget(u, c) {
+            u[i].shape = circumflex  // reaches back over other letters: nhán + a -> nhấn, đay + a -> đây
         } else if c == "w" {
             if let p = prevW {  // ww = undo, leaving one literal w ("windows" = wwindows)
                 if p.created { u.removeLast() } else { for i in p.idx { u[i].shape = "" } }
