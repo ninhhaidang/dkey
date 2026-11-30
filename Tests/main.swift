@@ -1,0 +1,13 @@
+// Run: swiftc Sources/Telex.swift Tests/main.swift -o /tmp/dkey-test && /tmp/dkey-test
+import Foundation
+let cases: [(String, String)] = [
+    ("vieetj", "việt"), ("Vieetj", "Việt"), ("nguowif", "người"), ("dduwowcj", "được"),
+    ("thuwowngf", "thường"), ("toans", "toán"), ("hoaf", "hoà"), ("chuyeenr", "chuyển"),
+    ("quas", "quá"), ("gias", "giá"), ("giaos", "giáo"), ("DDaaj", "Đậ"), ("aw", "ă"), ("w", "ư"),
+    ("kids", "kids"), ("first", "fít"), ("clas", "clá"), ("classs", "class"), ("muas", "múa"), ("tuoons", "tuốn"),
+    ("Xin", "Xin"), ("chaof", "chào"), ("tieengs", "tiếng"), ("vieetj", "việt"),
+]
+var bad = 0
+for (i, o) in cases where telex(i) != o { print("FAIL \(i): got \(telex(i)), want \(o)"); bad += 1 }
+print(bad == 0 ? "ok" : "\(bad) failed")
+if bad > 0 { exit(1) }
