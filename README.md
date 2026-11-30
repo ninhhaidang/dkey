@@ -17,10 +17,7 @@
 
 <br>
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/settings-general-dark.png">
-  <img src="docs/images/settings-general-light.png" width="720" alt="Cửa sổ cài đặt của dKey">
-</picture>
+<img src="docs/images/settings-general-light.png" width="720" alt="Cửa sổ cài đặt của dKey">
 
 </div>
 
@@ -51,10 +48,7 @@ Chi tiết từng quy tắc có trong [đặc tả Telex của dKey](docs/telex-
 
 ### Tuỳ chỉnh cách gõ
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/settings-typing-dark.png">
-  <img src="docs/images/settings-typing-light.png" width="620" alt="Trang Gõ phím">
-</picture>
+<img src="docs/images/settings-typing-light.png" width="620" alt="Trang Gõ phím">
 
 - Chọn kiểu đặt dấu: kiểu cũ (**hòa**, **thủy**) hoặc kiểu mới (**hoà**, **thuỷ**).
 - Bật hoặc tắt tự khôi phục từ tiếng Anh.
