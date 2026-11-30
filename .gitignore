@@ -3,3 +3,4 @@ dKey.bin
 dKey.dmg
 .DS_Store
 build/
+scripts/deploy-site.sh
