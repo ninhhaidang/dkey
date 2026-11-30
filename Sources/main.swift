@@ -20,6 +20,7 @@ var hotkey: (mods: UInt64, key: Int64, label: String) = {
 }()
 var recording = false
 oldToneStyle = UserDefaults.standard.bool(forKey: "oldTone")
+bracketKeys = UserDefaults.standard.bool(forKey: "bracketKeys")
 var lastWord = "", afterSpace = false  // word just ended by a space: Backspace over that space reopens it
 var settingsWindow: NSWindow?
 var peak: UInt64 = 0, dirty = false  // modifiers seen in the current press; dirty = a normal key was hit meanwhile
@@ -114,7 +115,7 @@ let callback: CGEventTapCallBack = { _, type, event, _ in
     var buf = [UniChar](repeating: 0, count: 4)
     var n = 0
     event.keyboardGetUnicodeString(maxStringLength: 4, actualStringLength: &n, unicodeString: &buf)
-    guard n == 1, let s = Unicode.Scalar(buf[0]), s.isASCII, Character(s).isLetter else { reset(); return pass }
+    guard n == 1, let s = Unicode.Scalar(buf[0]), s.isASCII, Character(s).isLetter || (bracketKeys && "[]{}".contains(Character(s))) else { reset(); return pass }
 
     raw.append(Character(s))
     let new = telex(raw)
@@ -131,6 +132,10 @@ final class Handler: NSObject {
         oldToneStyle = sender.state == .on
         UserDefaults.standard.set(oldToneStyle, forKey: "oldTone")
     }
+    @objc func setBracketKeys(_ sender: NSButton) {
+        bracketKeys = sender.state == .on
+        UserDefaults.standard.set(bracketKeys, forKey: "bracketKeys")
+    }
     @objc func openSettings() {
         if settingsWindow == nil {
             hotkeyButton.bezelStyle = .rounded
@@ -142,7 +147,10 @@ final class Handler: NSObject {
             let tone = NSButton(checkboxWithTitle: "Đặt dấu kiểu cũ (hòa, khỏe, ngụy) thay vì kiểu mới (hoà, khoẻ, nguỵ)",
                                 target: self, action: #selector(setToneStyle(_:)))
             tone.state = oldToneStyle ? .on : .off
-            let col = NSStackView(views: [row, tone])
+            let bracket = NSButton(checkboxWithTitle: "Gõ [ thành ư, ] thành ơ",
+                                   target: self, action: #selector(setBracketKeys(_:)))
+            bracket.state = bracketKeys ? .on : .off
+            let col = NSStackView(views: [row, tone, bracket])
             col.orientation = .vertical
             col.alignment = .leading
             col.spacing = 16

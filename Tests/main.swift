@@ -12,5 +12,10 @@ for (i, o) in cases where telex(i) != o { print("FAIL \(i): got \(telex(i)), wan
 oldToneStyle = true
 for (i, o) in [("nguyj", "ngụy"), ("huyf", "hùy"), ("hoaf", "hòa"), ("khoer", "khỏe"), ("huynhf", "huỳnh"), ("quys", "quý"), ("toans", "toán")]
 where telex(i) != o { print("FAIL old-style \(i): got \(telex(i)), want \(o)"); bad += 1 }
+bracketKeys = true
+for (i, o) in [("[", "ư"), ("]", "ơ"), ("{", "Ư"), ("nh]", "nhơ"), ("m[a", "mưa"), ("m[as", "mứa"), ("ng[]i", "ngươi"), ("t[]ngf", "tường")]
+where telex(i) != o { print("FAIL brackets \(i): got \(telex(i)), want \(o)"); bad += 1 }
+bracketKeys = false
+if telex("[") != "[" { print("FAIL brackets off"); bad += 1 }
 print(bad == 0 ? "ok" : "\(bad) failed")
 if bad > 0 { exit(1) }
