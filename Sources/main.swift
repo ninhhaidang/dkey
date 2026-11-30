@@ -19,15 +19,19 @@ var hotkey: (mods: UInt64, key: Int64, label: String) = {
     return (CGEventFlags([.maskControl, .maskAlternate]).rawValue, 49, "Space")
 }()
 var recording = false
+var settingsWindow: NSWindow?
 var peak: UInt64 = 0, dirty = false  // modifiers seen in the current press; dirty = a normal key was hit meanwhile
-let hotkeyItem = NSMenuItem()
+let hotkeyLabel = NSTextField(labelWithString: ""), hotkeyButton = NSButton()
 
 func symbols(_ m: UInt64) -> String {
     let f = CGEventFlags(rawValue: m)
     return (f.contains(.maskControl) ? "⌃" : "") + (f.contains(.maskAlternate) ? "⌥" : "")
         + (f.contains(.maskShift) ? "⇧" : "") + (f.contains(.maskCommand) ? "⌘" : "")
 }
-func refreshHotkeyItem() { hotkeyItem.title = "Phím chuyển ngôn ngữ… (hiện tại: \(symbols(hotkey.mods))\(hotkey.label))" }
+func refreshHotkeyItem() {
+    hotkeyLabel.stringValue = symbols(hotkey.mods) + hotkey.label
+    hotkeyButton.title = recording ? "Nhấn tổ hợp phím… (Esc để huỷ)" : "Đổi…"
+}
 func saveHotkey(mods: UInt64, key: Int64, label: String) {
     hotkey = (mods, key, label); recording = false
     UserDefaults.standard.set(["mods": Int(mods), "key": Int(key), "label": label], forKey: "hotkey")
@@ -83,7 +87,7 @@ let callback: CGEventTapCallBack = { _, type, event, _ in
 
     let code = event.getIntegerValueField(.keyboardEventKeycode)
     if recording {
-        if code == 53 { recording = false; refreshTitle() }  // Esc cancels
+        if code == 53 { recording = false; refreshTitle(); refreshHotkeyItem() }  // Esc cancels
         else if mods != 0 {
             var l = [UniChar](repeating: 0, count: 4), n = 0
             event.keyboardGetUnicodeString(maxStringLength: 4, actualStringLength: &n, unicodeString: &l)
@@ -111,7 +115,27 @@ let callback: CGEventTapCallBack = { _, type, event, _ in
 
 final class Handler: NSObject {
     @objc func toggleItem() { toggle() }
-    @objc func recordHotkey() { recording = true; peak = 0; dirty = false; refreshTitle() }
+    @objc func recordHotkey() { recording = true; peak = 0; dirty = false; refreshTitle(); refreshHotkeyItem() }
+    @objc func openSettings() {
+        if settingsWindow == nil {
+            hotkeyButton.bezelStyle = .rounded
+            hotkeyButton.target = self
+            hotkeyButton.action = #selector(recordHotkey)
+            refreshHotkeyItem()
+            let row = NSStackView(views: [NSTextField(labelWithString: "Phím chuyển ngôn ngữ:"), hotkeyLabel, hotkeyButton])
+            row.spacing = 12
+            row.edgeInsets = NSEdgeInsets(top: 24, left: 24, bottom: 24, right: 24)
+            let w = NSWindow(contentRect: NSRect(origin: .zero, size: row.fittingSize), styleMask: [.titled, .closable],
+                             backing: .buffered, defer: false)
+            w.title = "dKey – Cài đặt"
+            w.contentView = row
+            w.isReleasedWhenClosed = false
+            w.center()
+            settingsWindow = w
+        }
+        NSApp.activate(ignoringOtherApps: true)
+        settingsWindow?.makeKeyAndOrderFront(nil)
+    }
     // Left click toggles the language; right click opens the menu.
     @objc func statusClick() {
         if NSApp.currentEvent?.type == .rightMouseUp {
@@ -134,14 +158,7 @@ func item(_ title: String, _ action: Selector, key: String = "") -> NSMenuItem {
 }
 menu.addItem(item("Chuyển ngôn ngữ", #selector(Handler.toggleItem)))
 
-let settingsMenu = NSMenu()
-hotkeyItem.action = #selector(Handler.recordHotkey)
-hotkeyItem.target = handler
-refreshHotkeyItem()
-settingsMenu.addItem(hotkeyItem)
-let settingsItem = NSMenuItem(title: "Cài đặt", action: nil, keyEquivalent: "")
-settingsItem.submenu = settingsMenu
-menu.addItem(settingsItem)
+menu.addItem(item("Cài đặt…", #selector(Handler.openSettings)))
 
 menu.addItem(.separator())
 let quitItem = NSMenuItem(title: "Thoát", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
