@@ -42,6 +42,7 @@ struct GeneralPage: View {
     @State private var login = SMAppService.mainApp.status == .enabled
     @State private var needsApproval = SMAppService.mainApp.status == .requiresApproval
     @State private var error = ""
+    @State private var autoUpdate = updater.updater.automaticallyChecksForUpdates
     let timer = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
     var body: some View {
         Form {
@@ -49,6 +50,8 @@ struct GeneralPage: View {
                 Toggle(isOn: Binding(get: { login }, set: { setLogin($0) })) { Row(title: "Khởi động cùng máy", desc: "Tự mở dKey khi đăng nhập.") }
                 if !error.isEmpty { Text(error).font(.caption).foregroundStyle(.red) }
                 if needsApproval { Button("Mở Cài đặt Mục đăng nhập…") { SMAppService.openSystemSettingsLoginItems() } }
+                Toggle(isOn: $autoUpdate) { Row(title: "Tự động kiểm tra cập nhật", desc: "Mỗi ngày một lần, chỉ hỏi GitHub có bản mới không.") }
+                    .onChange(of: autoUpdate) { _, v in updater.updater.automaticallyChecksForUpdates = v }
             }
             Section {
                 LabeledContent("Quyền Trợ năng") {

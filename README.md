@@ -24,8 +24,8 @@
 ## Vì sao chọn dKey
 
 - **Gõ đúng:** bộ gõ được kiểm thử với hơn 150 nghìn trường hợp, sinh từ khoảng 14 nghìn âm tiết tiếng Việt, mỗi âm tiết với nhiều cách gõ khác nhau.
-- **Nhẹ:** cả app khoảng 1,5 MB, viết bằng Swift thuần, không dùng thư viện ngoài, không có icon trong Dock.
-- **Riêng tư:** dKey không kết nối mạng và không thu thập dữ liệu. Mọi phím bạn gõ chỉ được xử lý trên máy.
+- **Nhẹ:** cả app khoảng 4 MB, viết bằng Swift, chỉ dùng một thư viện ngoài là [Sparkle](https://sparkle-project.org) để tự cập nhật, không có icon trong Dock.
+- **Riêng tư:** dKey không thu thập dữ liệu. Mọi phím bạn gõ chỉ được xử lý trên máy. Kết nối mạng duy nhất là mỗi ngày hỏi GitHub một lần xem có bản mới không, và bạn tắt được.
 - **Hợp với macOS:** giao diện SwiftUI theo phong cách Cài đặt hệ thống, tự đổi theo chế độ sáng và tối.
 
 ## Tính năng
@@ -75,6 +75,10 @@ Chọn icon **Đỏ**, **Than chì** hoặc **Trắng** trong trang Biểu tư�
 
 Bật một công tắc ở trang Chung là dKey tự mở mỗi khi bạn đăng nhập.
 
+### Tự cập nhật
+
+Mỗi ngày dKey kiểm tra GitHub một lần. Khi có bản mới, biểu tượng trên thanh menu hiện thêm một chấm và menu có mục **Có bản cập nhật…**. Bấm vào để xem có gì mới rồi cài, dKey tự mở lại sau khi cài. Bạn cũng có thể chọn **Kiểm tra cập nhật…** bất cứ lúc nào, hoặc tắt việc tự kiểm tra ở trang Chung. Mỗi bản cập nhật đều được ký số, nên dKey chỉ cài bản do chính dự án phát hành.
+
 ## Cài đặt
 
 **Yêu cầu:** macOS 14 Sonoma trở lên, máy Mac chip Apple Silicon (M1 trở lên).
@@ -119,6 +123,12 @@ Chưa. Bản phát hành hiện chỉ dành cho máy Apple Silicon.
 </details>
 
 <details>
+<summary><b>Cập nhật từ bản 1.0.x thế nào?</b></summary>
+
+Các bản 1.0.x chưa có chức năng tự cập nhật. Bạn tải bản mới nhất ở trang [Releases](https://github.com/ninhhaidang/dkey/releases/latest) và kéo đè lên bản cũ trong Applications một lần. Từ bản 1.1.0 trở đi, dKey tự cập nhật.
+</details>
+
+<details>
 <summary><b>Gỡ cài đặt thế nào?</b></summary>
 
 Chọn **Thoát dKey** trên thanh menu, xoá `dKey.app` khỏi thư mục Applications, rồi xoá dKey khỏi danh sách Trợ năng trong Cài đặt hệ thống.
@@ -129,14 +139,15 @@ Chọn **Thoát dKey** trên thanh menu, xoá `dKey.app` khỏi thư mục Appli
 Cần Xcode Command Line Tools (`xcode-select --install`). Không cần Xcode.
 
 ```sh
-./build.sh                  # build dKey.app
+./build.sh                  # build dKey.app (lần đầu tự tải Sparkle về build/sparkle)
 open dKey.app
 
 # chạy toàn bộ test
 swiftc -O Sources/Telex.swift Sources/Hotkey.swift Tests/*.swift -o /tmp/dkey-tests && /tmp/dkey-tests
 
 scripts/screenshots.sh      # chụp lại ảnh trong docs/images
-scripts/make-dmg.sh         # đóng gói build/rel/dKey-x.y.z.dmg để phát hành
+scripts/make-dmg.sh         # đóng gói build/rel/dKey-x.y.z.dmg
+scripts/release.sh notes.md # phát hành: build, ký bản cập nhật, tạo appcast.xml và GitHub Release
 ```
 
 | Thư mục | Nội dung |
@@ -146,7 +157,7 @@ scripts/make-dmg.sh         # đóng gói build/rel/dKey-x.y.z.dmg để phát h
 | `Sources/main.swift` | Bắt phím qua event tap, thanh menu |
 | `Sources/Settings.swift` | Cửa sổ cài đặt viết bằng SwiftUI |
 | `Tests/` | Bộ test, cũng là đặc tả chạy được của bộ gõ |
-| `scripts/` | Vẽ icon, chụp ảnh màn hình |
+| `scripts/` | Vẽ icon, chụp ảnh màn hình, đóng gói và phát hành |
 
 Mỗi lần push hoặc mở pull request, GitHub Actions chạy test và build app.
 

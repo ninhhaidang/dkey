@@ -1,5 +1,6 @@
 import Cocoa
 import SwiftUI
+import Sparkle
 
 // Standalone menu-bar app: a CGEventTap watches key presses, feeds the current word to telex(),
 // and replaces what was typed with backspaces + the Vietnamese text (same trick as EVKey).
@@ -42,8 +43,10 @@ func saveHotkey(mods: UInt64, key: Int64, label: String) {
 }
 
 func reset() { raw = ""; shown = "" }
-func letterImage(_ letter: String, filled: Bool) -> NSImage {
-    let img = NSImage(size: NSSize(width: 20, height: 16), flipped: false) { r in
+func letterImage(_ letter: String, filled: Bool, dot: Bool = false) -> NSImage {
+    let img = NSImage(size: NSSize(width: dot ? 25 : 20, height: 16), flipped: false) { _ in
+        if dot { NSColor.black.setFill(); NSBezierPath(ovalIn: NSRect(x: 21, y: 11, width: 4, height: 4)).fill() }  // update available
+        let r = NSRect(x: 0, y: 0, width: 20, height: 16)
         let font = NSFont.systemFont(ofSize: 12, weight: .bold)
         let str = NSAttributedString(string: letter, attributes: [.font: font, .foregroundColor: NSColor.black])
         let at = NSPoint(x: (r.width - str.size().width) / 2, y: (r.height - font.capHeight) / 2 + font.descender)  // cap height centered
@@ -61,7 +64,7 @@ func refreshTitle() {  // warning triangle = no permission yet; V/E box blinks w
     guard let b = status.button else { return }
     let name = tap == nil ? "cần quyền Trợ năng" : enabled ? "Tiếng Việt" : "English"
     b.image = tap == nil ? NSImage(systemSymbolName: "exclamationmark.triangle", accessibilityDescription: nil)
-        : letterImage(enabled ? "V" : "E", filled: enabled)
+        : letterImage(enabled ? "V" : "E", filled: enabled, dot: pendingUpdate != nil)
     b.image?.isTemplate = true
     b.setAccessibilityLabel("dKey: " + name)
     if recording, blinkTimer == nil {
@@ -198,6 +201,21 @@ final class Handler: NSObject {
 }
 let handler = Handler()
 
+// Sparkle. Scheduled checks don't pop an alert (a menu-bar app's window would land behind others):
+// a dot on the icon and a menu item instead, which opens the alert (gentle reminders).
+var pendingUpdate: String?
+final class UpdateDriver: NSObject, SPUStandardUserDriverDelegate {
+    var supportsGentleScheduledUpdateReminders: Bool { true }
+    func standardUserDriverShouldHandleShowingScheduledUpdate(_ update: SUAppcastItem, andInImmediateFocus immediateFocus: Bool) -> Bool { immediateFocus }
+    func standardUserDriverWillHandleShowingUpdate(_ handleShowingUpdate: Bool, forUpdate update: SUAppcastItem, state: SPUUserUpdateState) {
+        if !handleShowingUpdate { pendingUpdate = update.displayVersionString; refreshTitle() }
+    }
+    func standardUserDriverDidReceiveUserAttention(forUpdate update: SUAppcastItem) { pendingUpdate = nil; refreshTitle() }
+    func standardUserDriverWillFinishUpdateSession() { pendingUpdate = nil; refreshTitle() }
+}
+let updateDriver = UpdateDriver()
+let updater = SPUStandardUpdaterController(startingUpdater: true, updaterDelegate: nil, userDriverDelegate: updateDriver)
+
 let app = NSApplication.shared
 app.setActivationPolicy(.accessory)
 applySavedIcon()
@@ -231,6 +249,8 @@ func buildMenu() -> NSMenu {
     m.addItem(vi)
     m.addItem(.separator())
     m.addItem(item("Cài đặt…", #selector(Handler.openSettings), key: ","))
+    m.addItem(item(pendingUpdate.map { "Có bản cập nhật \($0)…" } ?? "Kiểm tra cập nhật…",
+                   #selector(SPUStandardUpdaterController.checkForUpdates(_:)), target: updater))
     m.addItem(.separator())
     m.addItem(item("Thoát dKey", #selector(NSApplication.terminate(_:)), key: "q", target: NSApp))
     return m
