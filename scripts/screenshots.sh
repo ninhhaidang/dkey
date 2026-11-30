@@ -8,6 +8,9 @@ rm -rf build/Shots.app && cp -R dKey.app build/Shots.app  # run inside a bundle 
 /usr/libexec/PlistBuddy -c "Set CFBundleIdentifier com.dkey.screenshots" build/Shots.app/Contents/Info.plist
 defaults delete com.dkey.screenshots 2>/dev/null || true
 swiftc -O -swift-version 5 scripts/screenshots/main.swift Sources/Settings.swift -o build/Shots.app/Contents/MacOS/dKey
-build/Shots.app/Contents/MacOS/dKey "$PWD/docs/images"  # shortcut: windows render inactive (gray controls), the tool cannot take focus from Terminal
+# Launched through LaunchServices so it may take focus: windows render active. Needs an unlocked screen; takes ~15 s.
+rm -f build/shots.log
+open -W -n --stderr "$PWD/build/shots.log" build/Shots.app --args "$PWD/docs/images"
 defaults delete com.dkey.screenshots 2>/dev/null || true
+cat build/shots.log
 ls docs/images

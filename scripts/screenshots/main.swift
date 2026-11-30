@@ -1,4 +1,4 @@
-// Renders README screenshots of the settings window (light + dark) and the app icons into docs/images.
+// Renders README screenshots of the settings window (light theme) and the app icons into docs/images.
 // Run: scripts/screenshots.sh  (after ./build.sh). Captures only this process's own windows, so no screen-recording permission is needed.
 import Cocoa
 import SwiftUI
@@ -27,21 +27,20 @@ let app = NSApplication.shared
 app.setActivationPolicy(.accessory)
 DispatchQueue.main.async {
     for p in Page.allCases {
-        for dark in [false, true] {
-            UserDefaults.standard.set(p.rawValue, forKey: "settingsPage")
-            let w = NSWindow(contentViewController: NSHostingController(rootView: SettingsView()))
-            w.title = "Cài đặt dKey"
-            w.styleMask = [.titled, .closable, .fullSizeContentView]
-            w.setContentSize(NSSize(width: 700, height: 480))
-            w.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
-            w.center()
-            w.makeKeyAndOrderFront(nil)
-            RunLoop.main.run(until: Date().addingTimeInterval(1.2))
-            // 8 = bestResolution; shadow included for a floating-window look.
-            guard let img = capture(.null, 8, UInt32(w.windowNumber), 8)?.takeRetainedValue() else { print("capture failed"); exit(1) }
-            save(img, "\(out)/settings-\(p)-\(dark ? "dark" : "light").png")
-            w.close()
-        }
+        UserDefaults.standard.set(p.rawValue, forKey: "settingsPage")
+        let w = NSWindow(contentViewController: NSHostingController(rootView: SettingsView()))
+        w.title = "Cài đặt dKey"
+        w.styleMask = [.titled, .closable, .fullSizeContentView]
+        w.setContentSize(NSSize(width: 700, height: 480))
+        w.appearance = NSAppearance(named: .aqua)  // light only: easiest to read for most people
+        w.center()
+        NSApp.activate(); w.makeKeyAndOrderFront(nil)
+        RunLoop.main.run(until: Date().addingTimeInterval(1.2))
+        if !w.isKeyWindow { FileHandle.standardError.write("warning: \(p) captured unfocused (screen locked?)\n".data(using: .utf8)!) }
+        // 8 = bestResolution; shadow included for a floating-window look.
+        guard let img = capture(.null, 8, UInt32(w.windowNumber), 8)?.takeRetainedValue() else { print("capture failed"); exit(1) }
+        save(img, "\(out)/settings-\(p)-light.png")
+        w.close()
     }
     // App icons side by side, transparent background.
     let size = 256, gap = 48
