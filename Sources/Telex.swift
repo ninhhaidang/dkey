@@ -50,13 +50,21 @@ func telex(_ raw: String) -> String {
         } else if "aeo".contains(c), let l = u.last, l.base == c, l.shape.isEmpty {
             u[u.count - 1].shape = circumflex
         } else if c == "w" {
-            if let i = lastVowel(u), endingOK(u) {
-                let b = u[i].base
-                if b == "o", i > 0, u[i - 1].base == "u", !(i > 1 && u[i - 2].base == "q") {
-                    u[i - 1].shape = horn; u[i].shape = horn  // ươ
-                } else if b == "a" { u[i].shape = breve }
-                else if b == "o" || b == "u" { u[i].shape = horn }
-                else { u.append(lit) }
+            if let e = lastVowel(u), endingOK(u) {
+                var s = e
+                while s > 0, vowels.contains(u[s - 1].base) { s -= 1 }
+                let cluster = Array(s...e)
+                // a "u" right after "q" is a consonant, so qua+w stays quă
+                let freeU = { (i: Int) in u[i].base == "u" && !(i > 0 && u[i - 1].base == "q") }
+                if let i = cluster.dropLast().first(where: { freeU($0) && u[$0 + 1].base == "o" }) {
+                    u[i].shape = horn; u[i + 1].shape = horn  // ươ (ươi, ươu, ươc...)
+                } else if let i = cluster.dropLast().first(where: { freeU($0) && u[$0 + 1].base == "a" }) {
+                    u[i].shape = horn  // ưa
+                } else if u[e].base == "a" {
+                    u[e].shape = breve
+                } else if let i = cluster.last(where: { "ou".contains(u[$0].base) }) {
+                    u[i].shape = horn  // ơi, ưi...
+                } else { u.append(lit) }
             } else if lastVowel(u) == nil {
                 u.append(Unit(base: "u", upper: up, shape: horn))  // lone w -> ư
             } else { u.append(lit) }
