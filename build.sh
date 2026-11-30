@@ -31,8 +31,8 @@ cat > dKey.app/Contents/Info.plist <<'PL'
 <key>CFBundleName</key><string>dKey</string>
 <key>CFBundleExecutable</key><string>dKey</string>
 <key>CFBundleIconFile</key><string>AppIcon</string>
-<key>CFBundleShortVersionString</key><string>1.2.0</string>
-<key>CFBundleVersion</key><string>7</string>
+<key>CFBundleShortVersionString</key><string>1.2.1</string>
+<key>CFBundleVersion</key><string>8</string>
 <key>CFBundleLocalizations</key><array><string>vi</string></array>
 <key>SUFeedURL</key><string>https://github.com/ninhhaidang/dkey/releases/latest/download/appcast.xml</string>
 <key>SUPublicEDKey</key><string>TooyyyvidjkeAesDL1/bwUub7uIfPUR6aJAHRpnQZ1s=</string>
