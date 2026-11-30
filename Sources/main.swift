@@ -19,6 +19,7 @@ var hotkey: (mods: UInt64, key: Int64, label: String) = {
     return (CGEventFlags([.maskControl, .maskAlternate]).rawValue, 49, "Space")
 }()
 var recording = false
+oldToneStyle = UserDefaults.standard.bool(forKey: "oldTone")
 var lastWord = "", afterSpace = false  // word just ended by a space: Backspace over that space reopens it
 var settingsWindow: NSWindow?
 var peak: UInt64 = 0, dirty = false  // modifiers seen in the current press; dirty = a normal key was hit meanwhile
@@ -126,6 +127,10 @@ let callback: CGEventTapCallBack = { _, type, event, _ in
 final class Handler: NSObject {
     @objc func toggleItem() { toggle() }
     @objc func recordHotkey() { recording = true; peak = 0; dirty = false; refreshTitle(); refreshHotkeyItem() }
+    @objc func setToneStyle(_ sender: NSButton) {
+        oldToneStyle = sender.state == .on
+        UserDefaults.standard.set(oldToneStyle, forKey: "oldTone")
+    }
     @objc func openSettings() {
         if settingsWindow == nil {
             hotkeyButton.bezelStyle = .rounded
@@ -134,11 +139,18 @@ final class Handler: NSObject {
             refreshHotkeyItem()
             let row = NSStackView(views: [NSTextField(labelWithString: "Phím chuyển ngôn ngữ:"), hotkeyLabel, hotkeyButton])
             row.spacing = 12
-            row.edgeInsets = NSEdgeInsets(top: 24, left: 24, bottom: 24, right: 24)
-            let w = NSWindow(contentRect: NSRect(origin: .zero, size: row.fittingSize), styleMask: [.titled, .closable],
+            let tone = NSButton(checkboxWithTitle: "Đặt dấu kiểu cũ (hòa, khỏe, ngụy) thay vì kiểu mới (hoà, khoẻ, nguỵ)",
+                                target: self, action: #selector(setToneStyle(_:)))
+            tone.state = oldToneStyle ? .on : .off
+            let col = NSStackView(views: [row, tone])
+            col.orientation = .vertical
+            col.alignment = .leading
+            col.spacing = 16
+            col.edgeInsets = NSEdgeInsets(top: 24, left: 24, bottom: 24, right: 24)
+            let w = NSWindow(contentRect: NSRect(origin: .zero, size: col.fittingSize), styleMask: [.titled, .closable],
                              backing: .buffered, defer: false)
             w.title = "dKey – Cài đặt"
-            w.contentView = row
+            w.contentView = col
             w.isReleasedWhenClosed = false
             w.center()
             settingsWindow = w

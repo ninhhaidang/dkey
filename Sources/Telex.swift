@@ -6,6 +6,8 @@ import Foundation
 
 private struct Unit { var base: Character; var upper: Bool; var shape: String }
 
+var oldToneStyle = false  // false: hoà, khoẻ, nguỵ  true: hòa, khỏe, ngụy
+
 private let vowels: Set<Character> = ["a", "e", "i", "o", "u", "y"]
 private let toneMarks: [Character: String] = ["f": "\u{300}", "s": "\u{301}", "r": "\u{309}", "x": "\u{303}", "j": "\u{323}"]
 private let endings: Set<String> = ["", "c", "ch", "m", "n", "ng", "nh", "p", "t"]
@@ -30,7 +32,7 @@ private func toneIndex(_ u: [Unit]) -> Int? {
     if v.count == 1 { return v[0] }
     if v.count == 2 {
         let pair = String(u[v[0]].base) + String(u[v[1]].base)
-        return (end < u.count - 1 || ["oa", "oe"].contains(pair)) ? v[1] : v[0]
+        return (end < u.count - 1 || (!oldToneStyle && ["oa", "oe", "uy"].contains(pair))) ? v[1] : v[0]
     }
     return v[1]
 }
