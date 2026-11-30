@@ -30,7 +30,7 @@ private func toneIndex(_ u: [Unit]) -> Int? {
     if v.count == 1 { return v[0] }
     if v.count == 2 {
         let pair = String(u[v[0]].base) + String(u[v[1]].base)
-        return (end < u.count - 1 || ["oa", "oe", "uy"].contains(pair)) ? v[1] : v[0]
+        return (end < u.count - 1 || ["oa", "oe"].contains(pair)) ? v[1] : v[0]
     }
     return v[1]
 }
