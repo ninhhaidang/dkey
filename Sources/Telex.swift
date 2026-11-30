@@ -52,6 +52,8 @@ func telex(_ raw: String) -> String {
             tone = ""
         } else if c == "d", let l = u.last, l.base == "d" {
             u[u.count - 1].base = "đ"
+        } else if c == "d", u.count > 1, u[0].base == "d", lastVowel(u) != nil, endingOK(u) {
+            u[0].base = "đ"  // d typed at the end of the word reaches back to the initial d: dây + d -> đây
         } else if "aeo".contains(c), let e = lastVowel(u), u[e].base == c, u[e].shape.isEmpty, endingOK(u) {
             u[e].shape = circumflex  // also after the final consonant: nhán + a -> nhấn
         } else if c == "w" {
