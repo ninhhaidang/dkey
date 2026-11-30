@@ -1,0 +1,20 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tests
+        run: swiftc -O Sources/Telex.swift Sources/Hotkey.swift Tests/*.swift -o dkey-tests && ./dkey-tests
+      - name: Build app
+        run: ./build.sh
