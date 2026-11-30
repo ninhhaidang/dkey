@@ -28,12 +28,14 @@ private func toneFits(_ u: [Unit], _ t: String) -> Bool { !["c", "ch", "k", "t"]
 // Which vowel a/e/o typed now should turn into â/ê/ô: the matching one in the last vowel cluster,
 // if it is the last vowel or sits before y/u/i in a valid pair (ây, âu, êu, ôi). marked: look for an existing â/ê/ô instead.
 private func circumflexTarget(_ u: [Unit], _ c: Character, marked: Bool = false) -> Int? {
-    guard "aeo".contains(c), let e = lastVowel(u), endingOK(u) else { return nil }
+    guard "aeo".contains(c), let e = lastVowel(u), endingOK(u), let v = vowelRun(u) else { return nil }
     var s = e
     while s > 0, vowels.contains(u[s - 1].base) { s -= 1 }
     return (s...e).last { i in
         u[i].base == c && u[i].shape == (marked ? circumflex : "")
             && (i == e || ["ay", "au", "eu", "oi"].contains(String(c) + String(u[i + 1].base)))
+            // â ê ô open the cluster or follow u (uâ uê uô), i/y (iê yê): tạo + o stays tạoo, not taộ
+            && (i <= v[0] || u[i - 1].base == "u" || (c == "e" && "iy".contains(u[i - 1].base)))
     }
 }
 
@@ -93,12 +95,14 @@ private func toneIndex(_ u: [Unit]) -> Int? {
     return v[1]
 }
 
-private func engine(_ raw: String) -> (u: [Unit], tone: String, reverted: Bool) {
+private func engine(_ raw: String) -> (u: [Unit], tone: String, reverted: Bool, toneAt: Int?) {
     var u: [Unit] = []
     var tone = ""
     var frozen = false, reverted = false  // frozen: rest of the word is literal; reverted: user undid a transform on purpose
+    var toneAt: Int?  // once frozen, literal letters must not move the tone: ỏo + oo = ỏooo, not oỏoo
     var lastW: (idx: [Int], created: Bool, key: Character)?  // what the previous w/[/] changed, so a repeat can undo it
     for ch in raw {
+        let before = toneIndex(u)
         let prevW = lastW
         lastW = nil
         let c = Character(ch.lowercased()), up = ch.isUppercase
@@ -157,15 +161,15 @@ private func engine(_ raw: String) -> (u: [Unit], tone: String, reverted: Bool) 
             }
             u.append(lit)
         }
-        if reverted || !syllable(u, tone, complete: false) { frozen = true }
+        if reverted || !syllable(u, tone, complete: false) { frozen = true; toneAt = before }
     }
-    return (u, tone, reverted)
+    return (u, tone, reverted, toneAt)
 }
 
 private func isGi(_ u: [Unit]) -> Bool { u.count > 1 && u[u.count - 1].base == "i" && u[u.count - 2].base == "g" }
 
-private func render(_ u: [Unit], _ tone: String) -> String {
-    let ti = tone.isEmpty ? nil : toneIndex(u)
+private func render(_ u: [Unit], _ tone: String, _ at: Int? = nil) -> String {
+    let ti = tone.isEmpty ? nil : at ?? toneIndex(u)
     var out = ""
     for (i, x) in u.enumerated() {
         let s = (String(x.base) + x.shape + (i == ti ? tone : "")).precomposedStringWithCanonicalMapping
@@ -174,13 +178,13 @@ private func render(_ u: [Unit], _ tone: String) -> String {
     return out
 }
 
-func telex(_ raw: String) -> String { let e = engine(raw); return render(e.u, e.tone) }
+func telex(_ raw: String) -> String { let e = engine(raw); return render(e.u, e.tone, e.toneAt) }
 
 // §6: at the end of a word, put the typed keys back when the shown word is not a valid syllable and the engine changed
 // something. A deliberate revert (ass, wwindows) is what the user wanted, so it is not undone.
 func shouldRestore(_ raw: String) -> Bool {
     let e = engine(raw)
-    return !e.reverted && !syllable(e.u, e.tone, complete: true) && render(e.u, e.tone) != raw
+    return !e.reverted && !syllable(e.u, e.tone, complete: true) && render(e.u, e.tone, e.toneAt) != raw
 }
 
 // §7: canonical Telex keys for text the engine can show, so telex(rawKeys(x)) == x ("" if none is found).

@@ -43,6 +43,8 @@ let englishCases: [(String, String)] = [
     ("aaa", "aa"), ("eee", "ee"), ("ooo", "oo"), ("ddd", "dd"), ("aww", "aw"), ("oww", "ow"), ("uww", "uw"), ("ww", "w"),
     ("ass", "as"), ("aff", "af"), ("ajj", "aj"), ("asss", "ass"), ("aaaa", "aaa"), ("dddd", "ddd"), ("xooong", "xoong"),
     ("az", "az"), ("asz", "a"), ("asf", "à"), ("kw", "kw"), ("ew", "ew"), ("yw", "yw"), ("aiw", "aiw"), ("aiwa", "aiwa"),
+    // â/ê/ô only where the cluster allows it; a frozen word keeps its tone where it was
+    ("taojo", "tạoo"), ("keoo", "keoo"), ("oroooo", "ỏooo"), ("orooo", "ỏoo"), ("taojoo", "tạooo"),
 ]
 
 // Cases kept from the earlier hand-written Tests/main.swift. `old` = tone style, `br` = bracketKeys.
@@ -52,7 +54,7 @@ let legacyCases: [Case] = {
         ("hoaf", "hoà"), ("chuyeenr", "chuyển"), ("quas", "quá"), ("gias", "giá"), ("giaos", "giáo"), ("DDaaj", "Đậ"), ("aw", "ă"),
         ("w", "ư"), ("kids", "kids"), ("first", "first"), ("clear", "clear"), ("class", "class"), ("clas", "clas"), ("muas", "múa"),
         ("tuoons", "tuốn"), ("Xin", "Xin"), ("ddaya", "đây"), ("dayad", "đây"), ("taua", "tâu"), ("tauas", "tấu"), ("meue", "mêu"),
-        ("toio", "tôi"), ("nhana", "nhân"), ("hoaa", "hoâ"), ("daayd", "đây"), ("Dayd", "Đay"), ("dod", "đo"), ("nguyj", "nguỵ"),
+        ("toio", "tôi"), ("nhana", "nhân"), ("hoaa", "hoaa"), ("daayd", "đây"), ("Dayd", "Đay"), ("dod", "đo"), ("nguyj", "nguỵ"),
         ("quys", "quý"), ("huyf", "huỳ"), ("huynhf", "huỳnh"), ("nhansa", "nhấn"), ("viete", "viêt"), ("ww", "w"), ("wwin", "win"),
         ("www", "ww"), ("oww", "ow"), ("chuaww", "chuaw"), ("thwowngf", "thường"), ("chuaw", "chưa"), ("muaws", "mứa"),
         ("nguoiw", "ngươi"), ("ruouw", "rươu"), ("hoawcj", "hoặc"), ("quaw", "quă"), ("thuocws", "thước"), ("oiw", "ơi"),
