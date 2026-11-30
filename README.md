@@ -16,7 +16,7 @@ Bộ gõ tiếng Việt kiểu Telex cho macOS. dKey nằm trên thanh menu và 
 
 Yêu cầu macOS 14 trở lên, máy Apple Silicon (M1 trở lên).
 
-1. Tải `dKey-1.0.dmg` ở trang [Releases](https://github.com/ninhhaidang/dkey/releases), mở file rồi kéo `dKey.app` vào thư mục **Applications**.
+1. Tải `dKey-1.0.1.dmg` ở trang [Releases](https://github.com/ninhhaidang/dkey/releases), mở file rồi kéo `dKey.app` vào thư mục **Applications**.
 2. Mở dKey. Bản này chưa được Apple notarize, nên lần đầu mở macOS sẽ chặn. Có hai cách mở:
    - Vào **Cài đặt hệ thống → Quyền riêng tư & Bảo mật**, kéo xuống và bấm **Vẫn mở**.
    - Hoặc chạy lệnh sau trong Terminal:
@@ -53,12 +53,13 @@ open dKey.app
 Chạy bộ test của bộ gõ (khoảng 150 nghìn trường hợp):
 
 ```sh
-swiftc -O Sources/Telex.swift Tests/*.swift -o /tmp/dkey-tests && /tmp/dkey-tests
+swiftc -O Sources/Telex.swift Sources/Hotkey.swift Tests/*.swift -o /tmp/dkey-tests && /tmp/dkey-tests
 ```
 
 Cấu trúc mã nguồn:
 
 - `Sources/Telex.swift`: bộ gõ Telex, là hàm thuần nên test được độc lập.
-- `Sources/main.swift`: bắt phím qua event tap, thanh menu, phím tắt.
+- `Sources/main.swift`: bắt phím qua event tap, thanh menu.
+- `Sources/Hotkey.swift`: nhận phím tắt chỉ gồm phím bổ trợ (như ⌃⇧).
 - `Sources/Settings.swift`: cửa sổ cài đặt viết bằng SwiftUI.
 - `scripts/make-icons.swift`: vẽ 3 icon của app.

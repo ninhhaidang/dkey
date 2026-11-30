@@ -1,4 +1,4 @@
-// Run: swiftc Sources/Telex.swift Tests/*.swift -o /tmp/dkey-test && /tmp/dkey-test
+// Run: swiftc Sources/Telex.swift Sources/Hotkey.swift Tests/*.swift -o /tmp/dkey-test && /tmp/dkey-test
 // Measures telex() against docs/telex-spec.md. Groups: corpus-old, corpus-new (generated), real words, english/revert, legacy.
 import Foundation
 
@@ -89,5 +89,26 @@ for x in ["as", "aw", "aa", "dd", "w", "windows", "boss", "ưindow", "gôgle", "
     if telex(rawKeys(x)) != x { rawBad += 1; print("  [raw] \(x): rawKeys=\(rawKeys(x))") }
 }
 bad += rawBad
+
+// Hotkey ⌃⇧: each step is the modifiers held after a flags change, or K for a normal key. Want = toggles fired.
+let C: UInt64 = 1 << 18, S: UInt64 = 1 << 17, A: UInt64 = 1 << 19, K = UInt64.max
+let hk: [(String, [UInt64], Int)] = [
+    ("quick ⌃⇧", [C, C|S, C, 0], 1),
+    ("both at once", [C|S, 0], 1),
+    ("hold ⌃ tap ⇧ x3", [C, C|S, C, C|S, C, C|S, C, 0], 3),
+    ("hold ⇧ tap ⌃ x2", [S, C|S, S, C|S, S, 0], 2),
+    ("⌃⇧T then tap ⇧", [C, C|S, K, C, C|S, C, 0], 1),
+    ("extra ⌥", [C, C|S, C|S|A, C|S, C, 0], 0),
+    ("⌃ alone", [C, 0, C, 0], 0),
+]
+var hkBad = 0
+for (name, steps, want) in hk {
+    var t = ModTap(), n = 0
+    for s in steps { if s == K { t.key() } else if t.flags(s, target: C|S) { n += 1 } }
+    if n != want { hkBad += 1; print("  [hotkey] \(name): fired \(n), want \(want)") }
+}
+var t0 = ModTap(); if [C, C|S, C, 0].contains(where: { t0.flags($0, target: 0) }) { hkBad += 1; print("  [hotkey] key combo hotkey fired on modifiers") }
+print("== hotkey: \(hkBad == 0 ? "ok" : "\(hkBad) fail")")
+bad += hkBad
 print(bad == 0 ? "ok" : "\(bad) failed")
 if bad > 0 { exit(1) }

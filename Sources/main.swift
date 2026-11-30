@@ -27,7 +27,8 @@ var fixAutocomplete = UserDefaults.standard.bool(forKey: "fixAutocomplete")
 let endCodes: Set<Int64> = [49, 36, 76, 48, 53, 123, 124, 125, 126]  // space, return, enter, tab, esc, arrows
 var lastWord = "", afterSpace = false  // word just ended by a space: Backspace over that space reopens it
 var settingsWindow: NSWindow?
-var peak: UInt64 = 0, dirty = false  // modifiers seen in the current press; dirty = a normal key was hit meanwhile
+var peak: UInt64 = 0, dirty = false  // recording: modifiers seen in the current press; dirty = a normal key was hit meanwhile
+var modTap = ModTap()
 
 func symbols(_ m: UInt64) -> String {
     let f = CGEventFlags(rawValue: m)
@@ -101,21 +102,21 @@ let callback: CGEventTapCallBack = { _, type, event, _ in
     let flags = event.flags
     let mods = flags.rawValue & relevant.rawValue
 
-    if type == .flagsChanged {  // modifier-only hotkeys fire on release, if no other key was pressed meanwhile
-        if mods != 0 {
+    if type == .flagsChanged {
+        if modTap.flags(mods, target: hotkey.key == -1 ? hotkey.mods : 0), !recording { toggle() }
+        if mods != 0 {  // recording: save the whole combo once every modifier is up
             if peak == 0 { dirty = false }
             peak |= mods
         } else {
             if peak != 0, !dirty {
                 if recording { saveHotkey(mods: peak, key: -1, label: "") }
-                else if hotkey.key == -1, peak == hotkey.mods { toggle() }
             }
             peak = 0; dirty = false
         }
         return pass
     }
     if type != .keyDown { reset(); afterSpace = false; return pass }  // mouse click moves the caret: word is over
-    dirty = true
+    dirty = true; modTap.key()
 
     let code = event.getIntegerValueField(.keyboardEventKeycode)
     if recording {
