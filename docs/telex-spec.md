@@ -46,7 +46,7 @@ Ngoài phạm vi: VNI/Simple Telex, từ điển tiếng Anh, nhớ ngôn ngữ 
   - `ua, ui, uu, oi` thì móc nguyên âm đầu: `muaw → mưa`, `ruouw → rươu`.
   - `oa` thì móc nguyên âm sau: `hoawcj → hoặc`. `qua` cũng vậy: `quaw → quă`.
   - Cặp khác: `w` là chữ thường và khoá từ.
-- **Tự thành ươ:** gõ n, c, i, m, p, t sau `ưo`/`uơ` thì móc cả hai.
+- **Tự thành ươ:** gõ n, c, i, m, p, t, u sau `ưo`/`uơ` thì móc cả hai (`u` cho `rươu`, `hươu`; OpenKey không có `u`).
   - `dduwocj`, `dduowcj` → được
   - `thuown → thươn`
 

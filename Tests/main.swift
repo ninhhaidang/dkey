@@ -44,5 +44,50 @@ bad += run("real words", realWords.map { var c = $0; c.old = true; return c }
     + stylePairs.flatMap { [Case(keys: $0.0, want: $0.1, label: "style-old", old: true), Case(keys: $0.0, want: $0.2, label: "style-new", old: false)] })
 bad += run("english/revert", englishCases.map { Case(keys: $0, want: $1, label: "english") })
 bad += run("legacy", legacyCases)
+
+// Restore decision (spec §6): invalid at the end of the word AND the engine changed something.
+var restoreBad = 0
+for (k, want) in [("window", true), ("windows", true), ("google", true), ("text", true), ("first", false), ("test", false), ("boss", false),
+                  ("bosss", false), ("wwindows", false), ("ask", false), ("vieetj", false), ("users", false), ("clear", false), ("tieengs", false)]
+where shouldRestore(k) != want { restoreBad += 1; print("  [restore] \(k): got \(!want), want \(want)") }
+print("== restore: \(restoreBad == 0 ? "ok" : "\(restoreBad) fail")")
+bad += restoreBad
+
+// raw(x) (spec §7): telex(rawKeys(x)) == x for every syllable and every prefix of it (what Backspace leaves on screen).
+// A prefix the engine can never show is skipped but counted: same letters, same tone, but the engine puts that tone on another
+// vowel (e.g. "oá" is a prefix of "oán", yet "oa"+sắc shows "óa" in old style, "oá" only exists with a final consonant).
+let toneScalars: [UInt32: String] = [0x300: "f", 0x301: "s", 0x309: "r", 0x303: "x", 0x323: "j"]
+func stripTone(_ x: String) -> (String, String) {
+    var key = ""
+    let t = String(String.UnicodeScalarView(x.decomposedStringWithCanonicalMapping.unicodeScalars.filter { m in
+        if let k = toneScalars[m.value] { key = k; return false }
+        return true
+    })).precomposedStringWithCanonicalMapping
+    return (t, key)
+}
+var rawBad = 0, rawTotal = 0, unreachable = 0
+for old in [true, false] {
+    oldToneStyle = old; bracketKeys = false
+    for s in syls {
+        let full = s.text(old: old)
+        for n in 1...full.count {
+            let x = String(full.prefix(n)).precomposedStringWithCanonicalMapping
+            rawTotal += 1
+            let r = rawKeys(x)
+            if !r.isEmpty && telex(r) == x { continue }
+            let (plain, key) = stripTone(x)
+            let y = telex(rawKeys(plain) + key)
+            if !key.isEmpty, y != x, stripTone(y).0 == plain, stripTone(y).1 == key { unreachable += 1; continue }
+            if rawBad < 15 { print("  [raw] \(old ? "old" : "new") \(x): rawKeys=\(r) telex=\(telex(r))") }
+            rawBad += 1
+        }
+    }
+}
+print("== raw: \(rawTotal) texts, \(rawBad) fail, \(unreachable) skipped (engine cannot show that tone position)")
+for x in ["as", "aw", "aa", "dd", "w", "windows", "boss", "ưindow", "gôgle", "tẽt", "Đắk", "thuơ", "Thuở", "KW"] {
+    oldToneStyle = true
+    if telex(rawKeys(x)) != x { rawBad += 1; print("  [raw] \(x): rawKeys=\(rawKeys(x))") }
+}
+bad += rawBad
 print(bad == 0 ? "ok" : "\(bad) failed")
 if bad > 0 { exit(1) }

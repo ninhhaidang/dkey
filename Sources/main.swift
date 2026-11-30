@@ -19,6 +19,7 @@ var hotkey: (mods: UInt64, key: Int64, label: String) = {
     return (CGEventFlags([.maskControl, .maskAlternate]).rawValue, 49, "Space")
 }()
 var recording = false
+UserDefaults.standard.register(defaults: ["oldTone": true])  // hòa, thủy unless the user chose otherwise
 oldToneStyle = UserDefaults.standard.bool(forKey: "oldTone")
 bracketKeys = UserDefaults.standard.bool(forKey: "bracketKeys")
 var lastWord = "", afterSpace = false  // word just ended by a space: Backspace over that space reopens it
@@ -144,7 +145,7 @@ final class Handler: NSObject {
             refreshHotkeyItem()
             let row = NSStackView(views: [NSTextField(labelWithString: "Phím chuyển ngôn ngữ:"), hotkeyLabel, hotkeyButton])
             row.spacing = 12
-            let tone = NSButton(checkboxWithTitle: "Đặt dấu kiểu cũ (hòa, khỏe, ngụy) thay vì kiểu mới (hoà, khoẻ, nguỵ)",
+            let tone = NSButton(checkboxWithTitle: "Dấu kiểu cũ: hòa, thủy, ngụy (bỏ chọn để dùng kiểu mới: hoà, thuỷ, nguỵ)",
                                 target: self, action: #selector(setToneStyle(_:)))
             tone.state = oldToneStyle ? .on : .off
             let bracket = NSButton(checkboxWithTitle: "Gõ [ thành ơ, ] thành ư",
