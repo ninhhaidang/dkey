@@ -5,7 +5,7 @@ let cases: [(String, String)] = [
     ("thuwowngf", "thường"), ("toans", "toán"), ("hoaf", "hoà"), ("chuyeenr", "chuyển"),
     ("quas", "quá"), ("gias", "giá"), ("giaos", "giáo"), ("DDaaj", "Đậ"), ("aw", "ă"), ("w", "ư"),
     ("kids", "kids"), ("first", "fít"), ("clas", "clá"), ("classs", "class"), ("muas", "múa"), ("tuoons", "tuốn"),
-    ("Xin", "Xin"), ("ww", "w"), ("wwin", "win"), ("www", "ww"), ("oww", "ow"), ("chuaww", "chuaw"), ("thwowngf", "thường"), ("chuaw", "chưa"), ("muaws", "mứa"), ("nguoiw", "ngươi"), ("ruouw", "rươu"), ("hoawcj", "hoặc"), ("quaw", "quă"), ("thuocws", "thước"), ("oiw", "ơi"), ("uiw", "ưi"), ("chaof", "chào"), ("tieengs", "tiếng"), ("vieetj", "việt"),
+    ("Xin", "Xin"), ("nhansa", "nhấn"), ("viete", "viêt"), ("ww", "w"), ("wwin", "win"), ("www", "ww"), ("oww", "ow"), ("chuaww", "chuaw"), ("thwowngf", "thường"), ("chuaw", "chưa"), ("muaws", "mứa"), ("nguoiw", "ngươi"), ("ruouw", "rươu"), ("hoawcj", "hoặc"), ("quaw", "quă"), ("thuocws", "thước"), ("oiw", "ơi"), ("uiw", "ưi"), ("chaof", "chào"), ("tieengs", "tiếng"), ("vieetj", "việt"),
 ]
 var bad = 0
 for (i, o) in cases where telex(i) != o { print("FAIL \(i): got \(telex(i)), want \(o)"); bad += 1 }

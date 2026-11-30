@@ -50,8 +50,8 @@ func telex(_ raw: String) -> String {
             tone = ""
         } else if c == "d", let l = u.last, l.base == "d" {
             u[u.count - 1].base = "đ"
-        } else if "aeo".contains(c), let l = u.last, l.base == c, l.shape.isEmpty {
-            u[u.count - 1].shape = circumflex
+        } else if "aeo".contains(c), let e = lastVowel(u), u[e].base == c, u[e].shape.isEmpty, endingOK(u) {
+            u[e].shape = circumflex  // also after the final consonant: nhán + a -> nhấn
         } else if c == "w" {
             if let p = prevW {  // ww = undo, leaving one literal w ("windows" = wwindows)
                 if p.created { u.removeLast() } else { for i in p.idx { u[i].shape = "" } }

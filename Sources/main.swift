@@ -19,6 +19,7 @@ var hotkey: (mods: UInt64, key: Int64, label: String) = {
     return (CGEventFlags([.maskControl, .maskAlternate]).rawValue, 49, "Space")
 }()
 var recording = false
+var lastWord = "", afterSpace = false  // word just ended by a space: Backspace over that space reopens it
 var settingsWindow: NSWindow?
 var peak: UInt64 = 0, dirty = false  // modifiers seen in the current press; dirty = a normal key was hit meanwhile
 let hotkeyLabel = NSTextField(labelWithString: ""), hotkeyButton = NSButton()
@@ -82,7 +83,7 @@ let callback: CGEventTapCallBack = { _, type, event, _ in
         }
         return pass
     }
-    if type != .keyDown { reset(); return pass }  // mouse click moves the caret: word is over
+    if type != .keyDown { reset(); afterSpace = false; return pass }  // mouse click moves the caret: word is over
     dirty = true
 
     let code = event.getIntegerValueField(.keyboardEventKeycode)
@@ -98,7 +99,16 @@ let callback: CGEventTapCallBack = { _, type, event, _ in
     }
     if code == hotkey.key, mods == hotkey.mods { toggle(); return nil }
     guard enabled else { return pass }
-    if !flags.intersection([.maskCommand, .maskControl, .maskAlternate]).isEmpty { reset(); return pass }
+    if !flags.intersection([.maskCommand, .maskControl, .maskAlternate]).isEmpty { reset(); afterSpace = false; return pass }
+    if code == 49 {
+        if raw.isEmpty { afterSpace = false } else { lastWord = raw; afterSpace = true }
+        reset(); return pass
+    }
+    if code == 51 {
+        if raw.isEmpty, afterSpace { raw = lastWord; shown = telex(raw) } else { reset() }
+        afterSpace = false; return pass
+    }
+    afterSpace = false
 
     var buf = [UniChar](repeating: 0, count: 4)
     var n = 0
