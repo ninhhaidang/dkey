@@ -1,4 +1,5 @@
 import Cocoa
+import SwiftUI
 
 // Standalone menu-bar app: a CGEventTap watches key presses, feeds the current word to telex(),
 // and replaces what was typed with backspaces + the Vietnamese text (same trick as EVKey).
@@ -27,21 +28,16 @@ let endCodes: Set<Int64> = [49, 36, 76, 48, 53, 123, 124, 125, 126]  // space, r
 var lastWord = "", afterSpace = false  // word just ended by a space: Backspace over that space reopens it
 var settingsWindow: NSWindow?
 var peak: UInt64 = 0, dirty = false  // modifiers seen in the current press; dirty = a normal key was hit meanwhile
-let hotkeyLabel = NSTextField(labelWithString: ""), hotkeyButton = NSButton()
 
 func symbols(_ m: UInt64) -> String {
     let f = CGEventFlags(rawValue: m)
     return (f.contains(.maskControl) ? "⌃" : "") + (f.contains(.maskAlternate) ? "⌥" : "")
         + (f.contains(.maskShift) ? "⇧" : "") + (f.contains(.maskCommand) ? "⌘" : "")
 }
-func refreshHotkeyItem() {
-    hotkeyLabel.stringValue = symbols(hotkey.mods) + hotkey.label
-    hotkeyButton.title = recording ? "Nhấn tổ hợp phím… (Esc để huỷ)" : "Đổi…"
-}
 func saveHotkey(mods: UInt64, key: Int64, label: String) {
     hotkey = (mods, key, label); recording = false
     UserDefaults.standard.set(["mods": Int(mods), "key": Int(key), "label": label], forKey: "hotkey")
-    refreshHotkeyItem(); refreshTitle()
+    SettingsModel.shared.refresh(); refreshTitle()
 }
 
 func reset() { raw = ""; shown = "" }
@@ -123,7 +119,7 @@ let callback: CGEventTapCallBack = { _, type, event, _ in
 
     let code = event.getIntegerValueField(.keyboardEventKeycode)
     if recording {
-        if code == 53 { recording = false; refreshTitle(); refreshHotkeyItem() }  // Esc cancels
+        if code == 53 { recording = false; refreshTitle(); SettingsModel.shared.refresh() }  // Esc cancels
         else if mods != 0 {
             var l = [UniChar](repeating: 0, count: 4), n = 0
             event.keyboardGetUnicodeString(maxStringLength: 4, actualStringLength: &n, unicodeString: &l)
@@ -172,56 +168,18 @@ let callback: CGEventTapCallBack = { _, type, event, _ in
 
 final class Handler: NSObject {
     @objc func toggleItem() { toggle() }
-    @objc func recordHotkey() { recording = true; peak = 0; dirty = false; refreshTitle(); refreshHotkeyItem() }
-    @objc func setToneStyle(_ sender: NSButton) {
-        oldToneStyle = sender.state == .on
-        UserDefaults.standard.set(oldToneStyle, forKey: "oldTone")
-    }
-    @objc func setBracketKeys(_ sender: NSButton) {
-        bracketKeys = sender.state == .on
-        UserDefaults.standard.set(bracketKeys, forKey: "bracketKeys")
-    }
-    @objc func setRestoreWords(_ sender: NSButton) {
-        restoreWords = sender.state == .on
-        UserDefaults.standard.set(restoreWords, forKey: "restoreWords")
-    }
-    @objc func setFixAutocomplete(_ sender: NSButton) {
-        fixAutocomplete = sender.state == .on
-        UserDefaults.standard.set(fixAutocomplete, forKey: "fixAutocomplete")
-    }
+    @objc func recordHotkey() { recording = true; peak = 0; dirty = false; refreshTitle(); SettingsModel.shared.refresh() }
     @objc func openSettings() {
         if settingsWindow == nil {
-            hotkeyButton.bezelStyle = .rounded
-            hotkeyButton.target = self
-            hotkeyButton.action = #selector(recordHotkey)
-            refreshHotkeyItem()
-            let row = NSStackView(views: [NSTextField(labelWithString: "Phím chuyển ngôn ngữ:"), hotkeyLabel, hotkeyButton])
-            row.spacing = 12
-            let tone = NSButton(checkboxWithTitle: "Dấu kiểu cũ: hòa, thủy, ngụy (bỏ chọn để dùng kiểu mới: hoà, thuỷ, nguỵ)",
-                                target: self, action: #selector(setToneStyle(_:)))
-            tone.state = oldToneStyle ? .on : .off
-            let bracket = NSButton(checkboxWithTitle: "Gõ [ thành ơ, ] thành ư",
-                                   target: self, action: #selector(setBracketKeys(_:)))
-            bracket.state = bracketKeys ? .on : .off
-            let restore = NSButton(checkboxWithTitle: "Tự khôi phục từ không phải tiếng Việt khi kết thúc từ (window, google)",
-                                   target: self, action: #selector(setRestoreWords(_:)))
-            restore.state = restoreWords ? .on : .off
-            let auto = NSButton(checkboxWithTitle: "Sửa lỗi gợi ý tự điền (trình duyệt, Excel…)",
-                                target: self, action: #selector(setFixAutocomplete(_:)))
-            auto.state = fixAutocomplete ? .on : .off
-            let col = NSStackView(views: [row, tone, bracket, restore, auto])
-            col.orientation = .vertical
-            col.alignment = .leading
-            col.spacing = 16
-            col.edgeInsets = NSEdgeInsets(top: 24, left: 24, bottom: 24, right: 24)
-            let w = NSWindow(contentRect: NSRect(origin: .zero, size: col.fittingSize), styleMask: [.titled, .closable],
-                             backing: .buffered, defer: false)
-            w.title = "dKey – Cài đặt"
-            w.contentView = col
+            let w = NSWindow(contentViewController: NSHostingController(rootView: SettingsView()))
+            w.title = "Cài đặt dKey"
+            w.styleMask = [.titled, .closable, .fullSizeContentView]
+            w.setContentSize(NSSize(width: 700, height: 480))
             w.isReleasedWhenClosed = false
             w.center()
             settingsWindow = w
         }
+        SettingsModel.shared.refresh()
         NSApp.activate(ignoringOtherApps: true)
         settingsWindow?.makeKeyAndOrderFront(nil)
     }
@@ -241,6 +199,7 @@ let handler = Handler()
 
 let app = NSApplication.shared
 app.setActivationPolicy(.accessory)
+applySavedIcon()
 
 func item(_ title: String, _ action: Selector, key: String = "", target: AnyObject? = handler) -> NSMenuItem {
     let i = NSMenuItem(title: title, action: action, keyEquivalent: key)
