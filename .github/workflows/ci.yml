@@ -13,7 +13,7 @@ jobs:
   test:
     runs-on: macos-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Tests
         run: swiftc -O Sources/Telex.swift Sources/Hotkey.swift Tests/*.swift -o dkey-tests && ./dkey-tests
       - name: Build app
