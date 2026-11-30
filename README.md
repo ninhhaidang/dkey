@@ -16,7 +16,7 @@ Bộ gõ tiếng Việt kiểu Telex cho macOS. dKey nằm trên thanh menu và 
 
 Yêu cầu macOS 14 trở lên, máy Apple Silicon (M1 trở lên).
 
-1. Tải `dKey-1.0.zip` ở trang [Releases](https://github.com/ninhhaidang/dkey/releases), giải nén rồi kéo `dKey.app` vào thư mục **Applications**.
+1. Tải `dKey-1.0.dmg` ở trang [Releases](https://github.com/ninhhaidang/dkey/releases), mở file rồi kéo `dKey.app` vào thư mục **Applications**.
 2. Mở dKey. Bản này chưa được Apple notarize, nên lần đầu mở macOS sẽ chặn. Có hai cách mở:
    - Vào **Cài đặt hệ thống → Quyền riêng tư & Bảo mật**, kéo xuống và bấm **Vẫn mở**.
    - Hoặc chạy lệnh sau trong Terminal:
