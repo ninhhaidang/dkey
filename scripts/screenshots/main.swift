@@ -1,0 +1,59 @@
+// Renders README screenshots of the settings window (light + dark) and the app icons into docs/images.
+// Run: scripts/screenshots.sh  (after ./build.sh). Captures only this process's own windows, so no screen-recording permission is needed.
+import Cocoa
+import SwiftUI
+
+// Stubs for the globals Settings.swift reads from main.swift.
+var oldToneStyle = true, bracketKeys = false, restoreWords = true, fixAutocomplete = true
+var tap: CFMachPort? = CFMachPortCreate(nil, { _, _, _, _ in }, nil, nil)  // non-nil: shows "Đã cấp"
+var recording = false
+var hotkey: (mods: UInt64, key: Int64, label: String) = (0, 49, "Space")
+func symbols(_ m: UInt64) -> String { "⌃⌥" }
+final class H { func recordHotkey() {} }
+let handler = H()
+
+// CGWindowListCreateImage is unavailable to Swift in the macOS 15+ SDK but still exported.
+typealias Capture = @convention(c) (CGRect, UInt32, UInt32, UInt32) -> Unmanaged<CGImage>?
+let capture = unsafeBitCast(dlsym(dlopen(nil, RTLD_NOW), "CGWindowListCreateImage")!, to: Capture.self)
+
+func save(_ img: CGImage, _ path: String) {
+    let rep = NSBitmapImageRep(cgImage: img)
+    try! rep.representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: path))
+}
+
+UserDefaults.standard.register(defaults: ["oldTone": true, "restoreWords": true, "fixAutocomplete": true])  // same as the app
+let out = CommandLine.arguments[1]
+let app = NSApplication.shared
+app.setActivationPolicy(.accessory)
+DispatchQueue.main.async {
+    for p in Page.allCases {
+        for dark in [false, true] {
+            UserDefaults.standard.set(p.rawValue, forKey: "settingsPage")
+            let w = NSWindow(contentViewController: NSHostingController(rootView: SettingsView()))
+            w.title = "Cài đặt dKey"
+            w.styleMask = [.titled, .closable, .fullSizeContentView]
+            w.setContentSize(NSSize(width: 700, height: 480))
+            w.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
+            w.center()
+            w.makeKeyAndOrderFront(nil)
+            RunLoop.main.run(until: Date().addingTimeInterval(1.2))
+            // 8 = bestResolution; shadow included for a floating-window look.
+            guard let img = capture(.null, 8, UInt32(w.windowNumber), 8)?.takeRetainedValue() else { print("capture failed"); exit(1) }
+            save(img, "\(out)/settings-\(p)-\(dark ? "dark" : "light").png")
+            w.close()
+        }
+    }
+    // App icons side by side, transparent background.
+    let size = 256, gap = 48
+    let files = iconChoices.map { $0.2 }
+    let canvas = NSImage(size: NSSize(width: files.count * size + (files.count - 1) * gap, height: size))
+    canvas.lockFocus()
+    for (i, f) in files.enumerated() { iconImage(f)!.draw(in: NSRect(x: i * (size + gap), y: 0, width: size, height: size)) }
+    canvas.unlockFocus()
+    save(canvas.cgImage(forProposedRect: nil, context: nil, hints: nil)!, "\(out)/icons.png")
+    let one = NSImage(size: NSSize(width: size, height: size))
+    one.lockFocus(); iconImage("AppIcon")!.draw(in: NSRect(x: 0, y: 0, width: size, height: size)); one.unlockFocus()
+    save(one.cgImage(forProposedRect: nil, context: nil, hints: nil)!, "\(out)/icon.png")
+    exit(0)
+}
+app.run()

@@ -26,12 +26,13 @@ func squircle(_ r: CGRect) -> CGPath {
     return p
 }
 
-func draw(_ top: UInt32, _ bottom: UInt32, _ glyph: UInt32) {
+func draw(_ top: UInt32, _ bottom: UInt32, _ glyph: UInt32, _ k: CGFloat) {  // k: pixels per 1024 unit
     let ctx = NSGraphicsContext.current!.cgContext
     let body = CGRect(x: 100, y: 100, width: 824, height: 824)
     let path = squircle(body)
     ctx.saveGState()
-    ctx.setShadow(offset: CGSize(width: 0, height: -12), blur: 28, color: CGColor(gray: 0, alpha: 0.28))
+    ctx.setShadow(offset: CGSize(width: 0, height: -12 * k), blur: 28 * k,  // shadow ignores the CTM: scale it by hand
+                  color: CGColor(gray: 0, alpha: 0.28))
     ctx.addPath(path); ctx.setFillColor(hex(bottom).cgColor); ctx.fillPath()
     ctx.restoreGState()
     ctx.saveGState()
@@ -52,7 +53,7 @@ func png(_ px: Int, _ v: (String, UInt32, UInt32, UInt32)) -> Data {
     NSGraphicsContext.saveGraphicsState()
     NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: rep)
     NSGraphicsContext.current!.cgContext.scaleBy(x: CGFloat(px) / 1024, y: CGFloat(px) / 1024)
-    draw(v.1, v.2, v.3)
+    draw(v.1, v.2, v.3, CGFloat(px) / 1024)
     NSGraphicsContext.restoreGraphicsState()
     return rep.representation(using: .png, properties: [:])!
 }

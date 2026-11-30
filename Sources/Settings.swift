@@ -155,8 +155,18 @@ struct AboutPage: View {
             Text("dKey").font(.title.bold())
             Text("Bộ gõ Telex cho macOS").foregroundStyle(.secondary)
             Text("Phiên bản \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "")").font(.caption).foregroundStyle(.secondary)
-            Link("github.com/ninhhaidang/dkey", destination: URL(string: "https://github.com/ninhhaidang/dkey")!).padding(.top, 6)
+            HStack(spacing: 10) {
+                pill("Star trên GitHub", "star.fill", .primary, Color(nsColor: .windowBackgroundColor), "https://github.com/ninhhaidang/dkey")
+                pill("Buy me a coffee", "cup.and.saucer.fill", Color(red: 1, green: 0.867, blue: 0), .black, "https://buymeacoffee.com/ninhhaidang")
+            }.padding(.top, 12)
         }.frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+    func pill(_ title: String, _ symbol: String, _ bg: Color, _ fg: Color, _ url: String) -> some View {
+        Link(destination: URL(string: url)!) {
+            Label(title, systemImage: symbol).font(.callout.weight(.semibold))
+                .padding(.horizontal, 14).padding(.vertical, 7)
+                .background(bg, in: Capsule()).foregroundStyle(fg)
+        }.buttonStyle(.plain).help(url)
     }
 }
 
