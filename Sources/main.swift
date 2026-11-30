@@ -2,7 +2,6 @@ import Cocoa
 
 // Standalone menu-bar app: a CGEventTap watches key presses, feeds the current word to telex(),
 // and replaces what was typed with backspaces + the Vietnamese text (same trick as EVKey).
-// shortcut: Backspace just ends the word (no undo inside a word); upgrade if that annoys.
 
 let marker: Int64 = 0x564E  // tags our own synthetic events so the tap ignores them
 var enabled = true
@@ -19,9 +18,12 @@ var hotkey: (mods: UInt64, key: Int64, label: String) = {
     return (CGEventFlags([.maskControl, .maskAlternate]).rawValue, 49, "Space")
 }()
 var recording = false
-UserDefaults.standard.register(defaults: ["oldTone": true])  // hòa, thủy unless the user chose otherwise
+UserDefaults.standard.register(defaults: ["oldTone": true, "restoreWords": true, "fixAutocomplete": true])  // hòa, thủy unless the user chose otherwise
 oldToneStyle = UserDefaults.standard.bool(forKey: "oldTone")
 bracketKeys = UserDefaults.standard.bool(forKey: "bracketKeys")
+var restoreWords = UserDefaults.standard.bool(forKey: "restoreWords")
+var fixAutocomplete = UserDefaults.standard.bool(forKey: "fixAutocomplete")
+let endCodes: Set<Int64> = [49, 36, 76, 48, 53, 123, 124, 125, 126]  // space, return, enter, tab, esc, arrows
 var lastWord = "", afterSpace = false  // word just ended by a space: Backspace over that space reopens it
 var settingsWindow: NSWindow?
 var peak: UInt64 = 0, dirty = false  // modifiers seen in the current press; dirty = a normal key was hit meanwhile
@@ -54,13 +56,18 @@ func send(backspaces: Int, text: String) {
         e?.setIntegerValueField(.eventSourceUserData, value: marker)
         e?.post(tap: .cgSessionEventTap)
     }
-    for _ in 0..<backspaces { for down in [true, false] { post(CGEvent(keyboardEventSource: src, virtualKey: 51, keyDown: down)) } }
-    let chars = Array(text.utf16)
-    for down in [true, false] {
-        let e = CGEvent(keyboardEventSource: src, virtualKey: 0, keyDown: down)
-        e?.keyboardSetUnicodeString(stringLength: chars.count, unicodeString: chars)
-        post(e)
+    func type(_ t: String) {
+        let chars = Array(t.utf16)
+        for down in [true, false] {
+            let e = CGEvent(keyboardEventSource: src, virtualKey: 0, keyDown: down)
+            e?.keyboardSetUnicodeString(stringLength: chars.count, unicodeString: chars)
+            post(e)
+        }
     }
+    var n = backspaces
+    if n > 0, fixAutocomplete { type("\u{202F}"); n += 1 }  // drops the selected autocomplete suggestion before deleting
+    for _ in 0..<n { for down in [true, false] { post(CGEvent(keyboardEventSource: src, virtualKey: 51, keyDown: down)) } }
+    type(text)
 }
 
 let callback: CGEventTapCallBack = { _, type, event, _ in
@@ -103,19 +110,31 @@ let callback: CGEventTapCallBack = { _, type, event, _ in
     if code == hotkey.key, mods == hotkey.mods { toggle(); return nil }
     guard enabled else { return pass }
     if !flags.intersection([.maskCommand, .maskControl, .maskAlternate]).isEmpty { reset(); afterSpace = false; return pass }
-    if code == 49 {
-        if raw.isEmpty { afterSpace = false } else { lastWord = raw; afterSpace = true }
-        reset(); return pass
-    }
-    if code == 51 {
-        if raw.isEmpty, afterSpace { raw = lastWord; shown = telex(raw) } else { reset() }
-        afterSpace = false; return pass
-    }
-    afterSpace = false
-
     var buf = [UniChar](repeating: 0, count: 4)
     var n = 0
     event.keyboardGetUnicodeString(maxStringLength: 4, actualStringLength: &n, unicodeString: &buf)
+    if code == 51 {
+        if !shown.isEmpty {  // rebuild raw from what is left so tone keys keep working
+            let s = String(shown.dropLast()), r = rawKeys(s)
+            if !s.isEmpty, !r.isEmpty, telex(r) == s { raw = r; shown = s } else { reset() }
+        } else if raw.isEmpty, afterSpace { raw = lastWord; shown = telex(raw) } else { reset() }
+        afterSpace = false; return pass
+    }
+    let punct = n == 1 && (".,;:!?'\"()/\\-=`".utf16.contains(buf[0]) || (!bracketKeys && "[]".utf16.contains(buf[0])))
+    if endCodes.contains(code) || punct {
+        let restore = restoreWords && !raw.isEmpty && shouldRestore(raw)
+        afterSpace = code == 49 && !raw.isEmpty && !restore  // a restored word shows raw, so Backspace must not reopen it
+        if afterSpace { lastWord = raw }
+        if restore, let copy = event.copy() {
+            send(backspaces: shown.count, text: raw)
+            copy.setIntegerValueField(.eventSourceUserData, value: marker)
+            copy.post(tap: .cgSessionEventTap)  // after the text, so the order is backspaces, raw, key
+            reset(); return nil
+        }
+        reset(); return pass
+    }
+    afterSpace = false
+
     guard n == 1, let s = Unicode.Scalar(buf[0]), s.isASCII, Character(s).isLetter || (bracketKeys && "[]{}".contains(Character(s))) else { reset(); return pass }
 
     raw.append(Character(s))
@@ -137,6 +156,14 @@ final class Handler: NSObject {
         bracketKeys = sender.state == .on
         UserDefaults.standard.set(bracketKeys, forKey: "bracketKeys")
     }
+    @objc func setRestoreWords(_ sender: NSButton) {
+        restoreWords = sender.state == .on
+        UserDefaults.standard.set(restoreWords, forKey: "restoreWords")
+    }
+    @objc func setFixAutocomplete(_ sender: NSButton) {
+        fixAutocomplete = sender.state == .on
+        UserDefaults.standard.set(fixAutocomplete, forKey: "fixAutocomplete")
+    }
     @objc func openSettings() {
         if settingsWindow == nil {
             hotkeyButton.bezelStyle = .rounded
@@ -151,7 +178,13 @@ final class Handler: NSObject {
             let bracket = NSButton(checkboxWithTitle: "Gõ [ thành ơ, ] thành ư",
                                    target: self, action: #selector(setBracketKeys(_:)))
             bracket.state = bracketKeys ? .on : .off
-            let col = NSStackView(views: [row, tone, bracket])
+            let restore = NSButton(checkboxWithTitle: "Tự khôi phục từ không phải tiếng Việt khi kết thúc từ (window, google)",
+                                   target: self, action: #selector(setRestoreWords(_:)))
+            restore.state = restoreWords ? .on : .off
+            let auto = NSButton(checkboxWithTitle: "Sửa lỗi gợi ý tự điền (trình duyệt, Excel…)",
+                                target: self, action: #selector(setFixAutocomplete(_:)))
+            auto.state = fixAutocomplete ? .on : .off
+            let col = NSStackView(views: [row, tone, bracket, restore, auto])
             col.orientation = .vertical
             col.alignment = .leading
             col.spacing = 16
