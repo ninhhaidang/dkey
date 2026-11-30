@@ -147,7 +147,7 @@ final class Handler: NSObject {
             let tone = NSButton(checkboxWithTitle: "Đặt dấu kiểu cũ (hòa, khỏe, ngụy) thay vì kiểu mới (hoà, khoẻ, nguỵ)",
                                 target: self, action: #selector(setToneStyle(_:)))
             tone.state = oldToneStyle ? .on : .off
-            let bracket = NSButton(checkboxWithTitle: "Gõ [ thành ư, ] thành ơ",
+            let bracket = NSButton(checkboxWithTitle: "Gõ [ thành ơ, ] thành ư",
                                    target: self, action: #selector(setBracketKeys(_:)))
             bracket.state = bracketKeys ? .on : .off
             let col = NSStackView(views: [row, tone, bracket])

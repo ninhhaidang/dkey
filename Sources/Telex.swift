@@ -8,7 +8,7 @@ private struct Unit { var base: Character; var upper: Bool; var shape: String }
 
 var oldToneStyle = false  // false: hoà, khoẻ, nguỵ  true: hòa, khỏe, ngụy
 
-var bracketKeys = false  // option: [ -> ư, ] -> ơ (Shift: Ư, Ơ)
+var bracketKeys = false  // option: [ -> ơ, ] -> ư (Shift: Ơ, Ư), same as Unikey
 
 private let vowels: Set<Character> = ["a", "e", "i", "o", "u", "y"]
 private let toneMarks: [Character: String] = ["f": "\u{300}", "s": "\u{301}", "r": "\u{309}", "x": "\u{303}", "j": "\u{323}"]
@@ -61,7 +61,7 @@ func telex(_ raw: String) -> String {
         let c = Character(ch.lowercased()), up = ch.isUppercase
         let lit = Unit(base: c, upper: up, shape: "")
         if bracketKeys, "[]{}".contains(ch) {
-            u.append(Unit(base: "[{".contains(ch) ? "u" : "o", upper: "{}".contains(ch), shape: horn))
+            u.append(Unit(base: "[{".contains(ch) ? "o" : "u", upper: "{}".contains(ch), shape: horn))
             continue
         }
         if let t = toneMarks[c], lastVowel(u) != nil, endingOK(u) {
