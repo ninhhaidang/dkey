@@ -45,8 +45,33 @@ func saveHotkey(mods: UInt64, key: Int64, label: String) {
 }
 
 func reset() { raw = ""; shown = "" }
-func refreshTitle() {  // "!" = no permission yet, "⌨" = waiting for a new hotkey
-    status.button?.title = tap == nil ? "!" : recording ? "⌨" : (enabled ? "V" : "E")
+func letterImage(_ letter: String, filled: Bool) -> NSImage {
+    let img = NSImage(size: NSSize(width: 20, height: 16), flipped: false) { r in
+        let font = NSFont.systemFont(ofSize: 12, weight: .bold)
+        let str = NSAttributedString(string: letter, attributes: [.font: font, .foregroundColor: NSColor.black])
+        let at = NSPoint(x: (r.width - str.size().width) / 2, y: (r.height - font.capHeight) / 2 + font.descender)  // cap height centered
+        let box = NSBezierPath(roundedRect: filled ? r : r.insetBy(dx: 0.75, dy: 0.75), xRadius: 4, yRadius: 4)
+        if filled { NSColor.black.setFill(); box.fill() } else { box.lineWidth = 1.5; NSColor.black.setStroke(); box.stroke() }
+        NSGraphicsContext.current?.compositingOperation = filled ? .destinationOut : .sourceOver  // knock the V out of the fill
+        str.draw(at: at)
+        return true
+    }
+    img.isTemplate = true
+    return img
+}
+var blinkTimer: Timer?
+func refreshTitle() {  // warning triangle = no permission yet; V/E box blinks while waiting for a new hotkey
+    guard let b = status.button else { return }
+    let name = tap == nil ? "cần quyền Trợ năng" : enabled ? "Tiếng Việt" : "English"
+    b.image = tap == nil ? NSImage(systemSymbolName: "exclamationmark.triangle", accessibilityDescription: nil)
+        : letterImage(enabled ? "V" : "E", filled: enabled)
+    b.image?.isTemplate = true
+    b.setAccessibilityLabel("dKey: " + name)
+    if recording, blinkTimer == nil {
+        blinkTimer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { _ in
+            status.button?.alphaValue = status.button?.alphaValue == 1 ? 0.25 : 1
+        }
+    } else if !recording { blinkTimer?.invalidate(); blinkTimer = nil; b.alphaValue = 1 }
 }
 func toggle() { enabled.toggle(); reset(); refreshTitle() }
 
@@ -200,10 +225,13 @@ final class Handler: NSObject {
         NSApp.activate(ignoringOtherApps: true)
         settingsWindow?.makeKeyAndOrderFront(nil)
     }
-    // Left click toggles the language; right click opens the menu.
+    @objc func openAccessibility() {
+        NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")!)
+    }
+    // Left click toggles the language; right click opens the menu, rebuilt so state/hotkey/permission are current.
     @objc func statusClick() {
         if NSApp.currentEvent?.type == .rightMouseUp {
-            status.menu = menu
+            status.menu = buildMenu()
             status.button?.performClick(nil)  // pops the menu up under the icon
             status.menu = nil                 // so the next left click reaches statusClick again
         } else { toggle() }
@@ -214,19 +242,39 @@ let handler = Handler()
 let app = NSApplication.shared
 app.setActivationPolicy(.accessory)
 
-let menu = NSMenu()
-func item(_ title: String, _ action: Selector, key: String = "") -> NSMenuItem {
+func item(_ title: String, _ action: Selector, key: String = "", target: AnyObject? = handler) -> NSMenuItem {
     let i = NSMenuItem(title: title, action: action, keyEquivalent: key)
-    i.target = handler
+    i.target = target
     return i
 }
-menu.addItem(item("Chuyển ngôn ngữ", #selector(Handler.toggleItem)))
-
-menu.addItem(item("Cài đặt…", #selector(Handler.openSettings)))
-
-menu.addItem(.separator())
-let quitItem = NSMenuItem(title: "Thoát", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
-menu.addItem(quitItem)
+func buildMenu() -> NSMenu {
+    let m = NSMenu()
+    if tap == nil {
+        m.addItem(item("Cấp quyền Trợ năng…", #selector(Handler.openAccessibility)))
+        let note = NSMenuItem(title: "dKey cần quyền này để đọc phím bạn gõ.", action: nil, keyEquivalent: "")
+        note.isEnabled = false
+        note.attributedTitle = NSAttributedString(string: note.title, attributes: [.font: NSFont.menuFont(ofSize: 11), .foregroundColor: NSColor.secondaryLabelColor])
+        m.addItem(note)
+        m.addItem(.separator())
+    }
+    let vi = item("Tiếng Việt", #selector(Handler.toggleItem))
+    vi.state = enabled ? .on : .off
+    if tap == nil { vi.action = nil }  // no action = greyed out
+    // Display only: the tap swallows the hotkey before AppKit sees it, and an accessory app has no main menu to fire it.
+    let k = hotkey.label == "Space" ? " " : hotkey.label.count == 1 ? hotkey.label.lowercased() : ""
+    if hotkey.key != -1, !k.isEmpty {
+        let f = CGEventFlags(rawValue: hotkey.mods)
+        vi.keyEquivalent = k
+        vi.keyEquivalentModifierMask = [f.contains(.maskControl) ? .control : [], f.contains(.maskAlternate) ? .option : [],
+                                        f.contains(.maskShift) ? .shift : [], f.contains(.maskCommand) ? .command : []]
+    }
+    m.addItem(vi)
+    m.addItem(.separator())
+    m.addItem(item("Cài đặt…", #selector(Handler.openSettings), key: ","))
+    m.addItem(.separator())
+    m.addItem(item("Thoát dKey", #selector(NSApplication.terminate(_:)), key: "q", target: NSApp))
+    return m
+}
 
 status.button?.target = handler
 status.button?.action = #selector(Handler.statusClick)
