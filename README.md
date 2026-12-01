@@ -52,7 +52,7 @@ Chi tiết từng quy tắc có trong [đặc tả bộ gõ của dKey](docs/tel
 
 - **5 kiểu gõ:** Telex, VNI, Simple Telex 1, Simple Telex 2, Telex + VNI.
 - **Bỏ dấu & chính tả:** kiểu dấu mới (**hoà, thuỷ**) hoặc cũ (**hòa, thủy**), đặt dấu tự do, kiểm tra chính tả, cho phép `f, j, w, z` làm phụ âm đầu, phím `[` → **ơ** / `]` → **ư** (có hỗ trợ CapsLock), tự khôi phục từ tiếng Anh, tự viết hoa đầu câu.
-- **Phím phục hồi từ thủ công** (mặc định `Esc`, có thể đổi hoặc tắt): hoàn nhanh từ bị đổi sai như `test → tét → test`.
+- **Phím trả lại từ vừa gõ** (mặc định `Esc`, có thể đổi hoặc tắt ở trang Gõ phím): hoàn nhanh từ bị đổi sai như `test → tét → test`.
 - **Gõ tắt (Macro):** tự khớp hoa/thường thông minh, có tuỳ chọn chạy ngay cả khi tắt tiếng Việt, hỗ trợ nhập/xuất file bảng gõ tắt `evkmacro.txt` của EVKey.
 - **Theo từng ứng dụng:** tự nhớ chế độ Việt/Anh cho từng ứng dụng (Smart Switch), danh sách loại trừ ứng dụng, và sửa lỗi gợi ý tự điền riêng cho Spotlight (Accessibility API), Chrome/Arc/Brave/Edge, Safari/Firefox/Rider và Excel mà không chèn ký tự phụ vào Terminal hay trình soạn thảo.
 
@@ -70,7 +70,7 @@ Trên thanh menu, chữ **V** là đang gõ tiếng Việt, chữ **E** là ti�
 
 <p align="center"><img src="docs/images/icons.png" width="520" alt="Ba icon Đỏ, Than chì, Trắng"></p>
 
-Chọn icon **Đỏ**, **Than chì** hoặc **Trắng** trong trang Biểu tượng. Icon đổi ngay trong Finder.
+Chọn icon **Đỏ**, **Than chì** hoặc **Trắng** ở mục **Biểu tượng ứng dụng** trong trang Chung. Icon đổi ngay trong Finder.
 
 ### Khởi động cùng máy
 
@@ -114,7 +114,7 @@ Thường gặp sau khi cập nhật dKey hoặc đổi icon. Vào **Cài đặt
 <details>
 <summary><b>Gõ trong thanh địa chỉ trình duyệt bị lặp chữ</b></summary>
 
-Bật **Sửa lỗi gợi ý tự điền** ở trang Nâng cao (mặc định đã bật). Nếu gặp ký tự lạ trong một app nào đó, hãy thử tắt tuỳ chọn này.
+Bật **Chống lỗi dấu khi ô nhập tự gợi ý chữ** ở trang Nâng cao (mặc định đã bật). Nếu gặp ký tự lạ trong một app nào đó, hãy thử tắt tuỳ chọn này.
 </details>
 
 <details>

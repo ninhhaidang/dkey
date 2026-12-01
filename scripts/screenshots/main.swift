@@ -12,6 +12,7 @@ struct HotkeyBinding: Equatable {
 enum RecordTarget { case toggle, restore }
 var tap: CFMachPort? = CFMachPortCreate(nil, { _, _, _, _ in }, nil, nil)  // non-nil: shows "Đã cấp"
 var recordingTarget: RecordTarget? = nil
+var isEffectiveVietnamese = true
 var hotkey = HotkeyBinding(mods: CGEventFlags([.maskControl, .maskShift]).rawValue, key: -1, label: "")
 var restoreHotkey = HotkeyBinding(mods: 0, key: 53, label: "Esc")
 var restoreWords = true, autoCapitalize = false, enableMacro = false, alwaysMacro = false
@@ -24,7 +25,7 @@ func clearContext() {}
 func refreshTitle() {}
 final class H { func recordHotkey(_ target: RecordTarget) {}; func cancelRecording() {} }
 final class FakeUpdater { var automaticallyChecksForUpdates = true }
-struct FakeController { let updater = FakeUpdater() }
+struct FakeController { let updater = FakeUpdater(); func checkForUpdates(_ sender: Any?) {} }
 let updater = FakeController()  // stands in for Sparkle's SPUStandardUpdaterController
 let handler = H()
 
