@@ -1,0 +1,73 @@
+<!doctype html>
+<!-- README images in the landing page's style. Render each at 2x, e.g. with Playwright:
+     readme-art.html?banner&light → docs/images/readme-banner-light.png (1280×640), ?banner&dark, ?keys&light (1280×400), ?keys&dark -->
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@500;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root { --giay: #F4F5F7; --muc: #121316; --son: #C8102E; --chi: #5E626A; --ke: #D9DBE0; }
+.dark { --giay: #0E0F11; --muc: #ECEDEF; --son: #FF5A66; --chi: #9A9EA6; --ke: #2A2C31; }
+body { margin: 0; background: var(--giay); color: var(--muc); font-family: "Be Vietnam Pro", sans-serif; }
+.vn { position: relative; display: inline-block; }
+.vn > i { font-style: normal; color: var(--son); }
+.vn > b { position: absolute; left: 0; top: 0; font-weight: inherit; color: var(--muc); -webkit-text-stroke: .006em var(--muc); }
+.mk { font-kerning: none; }
+.mono { font-family: "JetBrains Mono", monospace; }
+
+.banner { width: 1280px; height: 640px; padding: 56px 96px 0; box-sizing: border-box; position: relative; overflow: hidden; }
+.banner .brand { font-size: 32px; font-weight: 800; letter-spacing: -.02em; }
+.banner .word { font-size: 300px; font-weight: 800; line-height: 1.1; letter-spacing: -.03em; margin-top: -4px; }
+.banner .keys { font-size: 26px; letter-spacing: .12em; color: var(--chi); margin-top: -14px; }
+.banner .keys b { color: var(--muc); }
+.banner .side { position: absolute; right: 96px; bottom: 72px; width: 520px; }
+.banner h1 { font-size: 40px; font-weight: 700; line-height: 1.2; letter-spacing: -.02em; margin: 0 0 14px; }
+.banner p { font-size: 19px; white-space: nowrap; color: var(--chi); margin: 0; font-weight: 500; }
+
+.keysimg { width: 1280px; height: 400px; padding: 44px 96px 0; box-sizing: border-box; }
+.keysimg ul { display: grid; grid-template-columns: repeat(7, 1fr); margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--ke); }
+.keysimg li { padding: 12px 0 10px 18px; border-bottom: 1px solid var(--ke); }
+.keysimg li:not(:nth-child(7n)) { border-right: 1px solid var(--ke); }
+.keysimg li:nth-child(7n+1) { padding-left: 0; }
+.keysimg code { display: block; font: 500 22px/1.3 "JetBrains Mono", monospace; color: var(--chi); }
+.keysimg .g { font-size: 72px; font-weight: 700; line-height: 1.15; }
+.keysimg p { font-size: 20px; color: var(--chi); margin: 20px 0 0; font-weight: 500; }
+</style>
+</head>
+<body>
+<div class="banner" id="banner" hidden>
+  <div class="brand mk">đ dKey</div>
+  <div class="word mk">Việt</div>
+  <div class="keys mono">V i e <b>e</b> <b>j</b> t</div>
+  <div class="side">
+    <h1>Gõ tiếng Việt trên Mac, đúng từng dấu.</h1>
+    <p>macOS 14+ · Apple Silicon · miễn phí, mã nguồn mở</p>
+  </div>
+</div>
+<div class="keysimg" id="keys" hidden>
+  <ul>
+    <li><code>aa</code><span class="g mk">â</span></li><li><code>aw</code><span class="g mk">ă</span></li>
+    <li><code>ee</code><span class="g mk">ê</span></li><li><code>oo</code><span class="g mk">ô</span></li>
+    <li><code>ow</code><span class="g mk">ơ</span></li><li><code>uw</code><span class="g mk">ư</span></li>
+    <li><code>dd</code><span class="g mk">đ</span></li>
+    <li><code>s</code><span class="g mk">á</span></li><li><code>f</code><span class="g mk">à</span></li>
+    <li><code>r</code><span class="g mk">ả</span></li><li><code>x</code><span class="g mk">ã</span></li>
+    <li><code>j</code><span class="g mk">ạ</span></li><li><code>z</code><span class="g">a</span></li><li></li>
+  </ul>
+  <p>VNI: 6 mũ · 7 móc · 8 trăng · 9 đ · 1 sắc · 2 huyền · 3 hỏi · 4 ngã · 5 nặng · 0 xoá dấu</p>
+</div>
+<script>
+const q = new URLSearchParams(location.search);
+if (q.has("dark")) document.documentElement.className = "dark";
+document.getElementById(q.has("keys") ? "keys" : "banner").hidden = false;
+// same red-mark technique as docs/index.html
+const base = c => c === "đ" ? "d" : c === "Đ" ? "D" : c.normalize("NFD").replace(/[̀-ͯ]/g, "").normalize("NFC");
+document.querySelectorAll(".mk").forEach(el => el.replaceChildren(...[...el.textContent].map(c => {
+  if (base(c) === c) return document.createTextNode(c);
+  const s = document.createElement("span"); s.className = "vn";
+  s.innerHTML = `<i>${c}</i><b>${base(c)}</b>`;
+  return s;
+})));
+</script>
+</body>
+</html>

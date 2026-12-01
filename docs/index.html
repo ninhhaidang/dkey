@@ -3,257 +3,360 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>dKey · Bộ gõ tiếng Việt cho macOS</title>
-<meta name="description" content="Bộ gõ tiếng Việt Telex gọn nhẹ và chính xác cho macOS. Miễn phí, mã nguồn mở, chỉ dùng mạng để kiểm tra bản cập nhật.">
-<meta property="og:title" content="dKey · Bộ gõ tiếng Việt cho macOS">
-<meta property="og:description" content="Bộ gõ Telex gọn nhẹ và chính xác cho macOS. Miễn phí, mã nguồn mở.">
-<meta property="og:image" content="https://dkey.ninhhaidang.com/images/icon.png">
+<title>dKey, bộ gõ tiếng Việt cho Mac</title>
+<meta name="description" content="Bộ gõ Telex và VNI miễn phí, mã nguồn mở cho macOS. Nhẹ, quen tay như EVKey, và không thu thập bất cứ thứ gì bạn gõ.">
+<meta property="og:title" content="dKey, bộ gõ tiếng Việt cho Mac">
+<meta property="og:description" content="Gõ tiếng Việt trên Mac, đúng từng dấu. Miễn phí, mã nguồn mở.">
+<meta property="og:image" content="https://raw.githubusercontent.com/ninhhaidang/dkey/main/docs/images/readme-banner-light.png">
+<meta name="theme-color" content="#F4F5F7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0E0F11" media="(prefers-color-scheme: dark)">
 <link rel="icon" href="images/icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+<script>if (!matchMedia("(prefers-reduced-motion: reduce)").matches) document.documentElement.classList.add("js");</script>
 <style>
+/* One rule: red (--son) only ever colours diacritic marks and the stroke of đ. */
 :root {
-  --bg: #F5F5F7; --surface: #FFFFFF; --ink: #1D1D1F; --mute: #6E6E73;
-  --line: #D9D9DE; --red: #D7263D; --red-ink: #FFFFFF; --key: #FFFFFF; --key-edge: #C7C7CC;
-  color-scheme: light;
+  --giay: #F4F5F7; --muc: #121316; --son: #C8102E; --chi: #5E626A; --ke: #D9DBE0; --phim: #FFFFFF; --muc-hover: #2B2D33;
+  color-scheme: light dark;
 }
 @media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #1C1C1E; --surface: #2C2C2E; --ink: #F5F5F7; --mute: #A1A1A6;
-    --line: #3A3A3C; --red: #FF4B5C; --red-ink: #1C1C1E; --key: #3A3A3C; --key-edge: #1A1A1C;
-    color-scheme: dark;
-  }
+  :root { --giay: #0E0F11; --muc: #ECEDEF; --son: #FF5A66; --chi: #9A9EA6; --ke: #2A2C31; --phim: #1A1B1F; --muc-hover: #FFFFFF; }
 }
 * { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; }
-body {
-  margin: 0; background: var(--bg); color: var(--ink);
-  font: 400 1.0625rem/1.6 "Be Vietnam Pro", system-ui, sans-serif;
+body { margin: 0; background: var(--giay); color: var(--muc); font: 400 17px/1.6 "Be Vietnam Pro", system-ui, sans-serif; }
+img { max-width: 100%; height: auto; }
+a { color: inherit; text-decoration: underline 1px; text-underline-offset: 3px; }
+a:hover { text-decoration-thickness: 2px; }
+:focus-visible { outline: 2px solid var(--muc); outline-offset: 3px; border-radius: 4px; }
+code { font: 500 .9em/1.4 "JetBrains Mono", ui-monospace, monospace; letter-spacing: .02em; color: var(--chi); }
+kbd {
+  font: 600 .8em/1 system-ui, -apple-system, sans-serif; display: inline-block; padding: .12em .4em; min-width: 1.5em; text-align: center;
+  background: var(--phim); border: 1px solid var(--ke); border-radius: 6px; box-shadow: 0 2px 0 var(--ke); color: var(--muc);
 }
-a { color: inherit; }
-a:focus-visible, summary:focus-visible { outline: 3px solid var(--red); outline-offset: 3px; border-radius: 4px; }
-.wrap { max-width: 1080px; margin: 0 auto; padding: 0 24px; }
-@media (max-width: 600px) { .wrap { padding: 0 16px; } }
-.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.skip { position: absolute; left: 16px; top: -48px; background: var(--muc); color: var(--giay); padding: 8px 14px; border-radius: 6px; z-index: 1; }
+.skip:focus { top: 12px; }
+
+.wrap { max-width: 1296px; margin: 0 auto; padding: 0 48px; }
+@media (max-width: 899px) { .wrap { padding: 0 32px; } }
+@media (max-width: 599px) { .wrap { padding: 0 16px; } }
+.grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); column-gap: 24px; }
+@media (max-width: 899px) { .grid { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
+
+/* red marks: each marked letter is the full glyph in red under the same letter without marks in ink */
+.vn { position: relative; display: inline-block; }
+.vn > i { font-style: normal; color: var(--son); }
+.vn > b { position: absolute; left: 0; top: 0; font-weight: inherit; color: var(--muc); user-select: none; pointer-events: none; -webkit-text-stroke: .006em var(--muc); }
+.vn > i + i { position: absolute; left: 0; top: 0; }
+.vn > i.in { animation: ink 220ms cubic-bezier(.2,.8,.2,1) both; }
+@keyframes ink { from { opacity: 0; } }
+.mk { font-kerning: none; }
 
 /* header */
-header .wrap { display: flex; align-items: center; justify-content: space-between; padding-block: 20px; gap: 16px; }
-.brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 1.25rem; text-decoration: none; }
-.brand img { width: 36px; height: 36px; }
-nav { display: flex; gap: 20px; font-weight: 500; font-size: .9375rem; }
-nav a { text-decoration: none; color: var(--mute); }
-nav a:hover { color: var(--ink); }
-@media (max-width: 480px) { nav a[href^="#"] { display: none; } }
+header .wrap { height: 72px; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.brand { font-size: 26px; font-weight: 800; text-decoration: none; letter-spacing: -.02em; }
+nav { display: flex; gap: 24px; font-weight: 500; font-size: 16px; }
+nav a { text-decoration: none; color: var(--chi); padding: 10px 0; }
+nav a:hover { color: var(--muc); }
+nav .m { display: none; }
+@media (max-width: 599px) { nav .d { display: none; } nav .m { display: inline; } }
 
 /* hero */
-.hero { padding: 56px 0 72px; }
-.hero h1 { font-size: clamp(1.5rem, 3.2vw, 2.125rem); line-height: 1.25; font-weight: 700; margin: 0; max-width: 34ch; text-wrap: balance; }
-.stage { margin: 48px 0 40px; min-height: calc(clamp(3.5rem, 15vw, 10.5rem) * 1.1 + 64px); }
-.keys { display: flex; flex-wrap: wrap; gap: 6px; min-height: 44px; }
-@media (max-width: 600px) { .keys { min-height: 92px; align-content: flex-start; } }
-.keys kbd {
-  font: 500 1rem/1 "Be Vietnam Pro", sans-serif; min-width: 40px; height: 40px; padding: 0 10px;
-  display: inline-grid; place-items: center; background: var(--key); color: var(--mute);
-  border-radius: 8px; box-shadow: 0 2px 0 var(--key-edge), inset 0 0 0 1px var(--line);
-  transition: transform .08s, background .08s, color .08s;
-}
-.keys kbd.now { background: var(--red); color: var(--red-ink); transform: translateY(2px); box-shadow: 0 0 0 var(--key-edge); }
-.out {
-  font-size: clamp(3.5rem, 15vw, 10.5rem); font-weight: 800; line-height: 1.1;
-  letter-spacing: -.035em; margin-top: 16px; white-space: nowrap;
-}
-.out::after { content: ""; display: inline-block; width: .06em; height: .8em; margin-left: .04em; background: var(--red); vertical-align: -.04em; animation: blink 1s steps(1) infinite; }
+.hero { padding: 88px 0 112px; }
+@media (max-width: 599px) { .hero { padding: 40px 0 64px; } }
+.demo { font-size: clamp(104px, 27vw, 300px); font-weight: 800; line-height: 1.1; letter-spacing: -.03em; padding-top: .14em; min-height: 1.38em; white-space: nowrap; }
+.js .demo .word { visibility: hidden; }
+.js .demo.on .word { visibility: visible; }
+.caret { display: inline-block; width: .06em; height: .78em; background: var(--muc); margin-left: .03em; vertical-align: -.02em; animation: blink 1060ms steps(2, jump-none) infinite; }
 @keyframes blink { 50% { opacity: 0; } }
-.cta { display: flex; flex-wrap: wrap; align-items: center; gap: 16px 24px; }
-.btn {
-  display: inline-flex; align-items: center; gap: 10px; background: var(--red); color: var(--red-ink);
-  font-weight: 700; font-size: 1.0625rem; padding: 14px 24px; border-radius: 12px; text-decoration: none;
-}
-.btn:hover { filter: brightness(1.08); }
-.btn svg { width: 18px; height: 18px; }
-.req { color: var(--mute); font-size: .9375rem; margin: 0; }
-
-/* screenshot */
-.shot { display: block; width: 100%; max-width: 760px; height: auto; margin: 0 auto; }
+.strokes { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 24px; margin-top: 6px; }
+.keys { font: 500 clamp(15px, 2.4vw, 22px)/1.4 "JetBrains Mono", ui-monospace, monospace; letter-spacing: .12em; color: var(--chi); min-height: 1.4em; }
+.keys .mod { font-weight: 700; color: var(--muc); }
+.again { display: none; font: 500 16px/1 "Be Vietnam Pro", sans-serif; background: none; border: 0; color: var(--muc); text-decoration: underline 1px; text-underline-offset: 3px; cursor: pointer; padding: 14px 0; transition: opacity 200ms; }
+.js .again { display: inline-block; }
+.again[aria-disabled="true"] { opacity: 0; pointer-events: none; }
+@media (max-width: 599px) { .strokes { flex-direction: column; align-items: flex-start; } }
+.hero h1 { grid-column: 1 / span 8; font-size: clamp(32px, 5vw, 56px); line-height: 1.15; font-weight: 700; letter-spacing: -.02em; margin: 56px 0 16px; text-wrap: balance; }
+.lead { grid-column: 1 / span 7; font-size: 20px; line-height: 1.55; margin: 0; max-width: 52ch; }
+.cta { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 12px 28px; margin-top: 36px; }
+.req { grid-column: 1 / -1; color: var(--chi); font-size: 15px; font-weight: 500; margin: 16px 0 0; }
+@media (max-width: 899px) { .hero h1, .lead { grid-column: 1 / -1; } }
+.btn { display: inline-flex; align-items: center; height: 52px; padding: 0 24px; border-radius: 10px; background: var(--muc); color: var(--giay); font-weight: 700; font-size: 17px; text-decoration: none; }
+.btn:hover { background: var(--muc-hover); }
 
 /* sections */
-section { padding: 88px 0; }
-section + section { border-top: 1px solid var(--line); }
-h2 { font-size: clamp(1.75rem, 4vw, 2.5rem); line-height: 1.2; font-weight: 800; letter-spacing: -.02em; margin: 0 0 12px; }
-.lede { color: var(--mute); max-width: 60ch; margin: 0 0 40px; }
+section { padding: 112px 0; }
+section > .wrap { position: relative; }
+section > .wrap::before { content: ""; position: absolute; left: 48px; right: 48px; top: -112px; border-top: 1px solid var(--ke); }
+@media (max-width: 899px) { section { padding: 88px 0; } section > .wrap::before { left: 32px; right: 32px; top: -88px; } }
+@media (max-width: 599px) { section { padding: 64px 0; } section > .wrap::before { left: 16px; right: 16px; top: -64px; } }
+h2 { font-size: clamp(32px, 5vw, 56px); line-height: 1.12; font-weight: 800; letter-spacing: -.02em; margin: 0 0 20px; text-wrap: balance; }
+h3 { font-size: 22px; line-height: 1.3; font-weight: 700; margin: 0 0 8px; }
+.sub { font-size: 20px; line-height: 1.55; max-width: 60ch; margin: 0 0 48px; }
+.small { font-size: 15px; font-weight: 500; color: var(--chi); line-height: 1.45; }
 
-/* specimen table */
-.spec { width: 100%; border-collapse: collapse; }
-.spec th { text-align: left; font-weight: 500; color: var(--mute); font-size: .9375rem; padding: 0 0 12px; }
-.spec td { padding: 18px 0; border-top: 1px solid var(--line); vertical-align: baseline; }
-.spec td:first-child { width: 42%; padding-right: 16px; }
-.spec code { font: 500 1.0625rem/1.4 ui-monospace, "SF Mono", Menlo, monospace; color: var(--mute); }
-.spec .res { font-size: clamp(1.375rem, 3vw, 1.875rem); font-weight: 700; line-height: 1.3; }
-.spec .note { display: block; color: var(--mute); font-size: .9375rem; font-weight: 400; }
-
-/* reasons */
-.why { display: grid; grid-template-columns: repeat(2, 1fr); gap: 40px 64px; margin: 0; }
-.why dt { font-size: 1.25rem; font-weight: 700; margin-bottom: 6px; }
-.why dd { margin: 0; color: var(--mute); max-width: 44ch; }
-@media (max-width: 720px) { .why { grid-template-columns: 1fr; gap: 28px; } }
-
-/* hotkey + icons row */
-.duo { display: grid; grid-template-columns: 1fr 1fr; gap: 64px; align-items: start; }
-.duo h3 { font-size: 1.375rem; margin: 0 0 8px; }
-.duo p, .duo li { color: var(--mute); }
-.duo ul { padding-left: 1.1em; margin: 0; }
-.duo img { width: 100%; max-width: 420px; height: auto; margin-top: 16px; }
-.combo { display: inline-flex; gap: 6px; margin: 4px 0 12px; }
-.combo kbd { font: 700 1.125rem/1 "Be Vietnam Pro", sans-serif; padding: 10px 14px; background: var(--key); border-radius: 8px; box-shadow: 0 2px 0 var(--key-edge), inset 0 0 0 1px var(--line); }
-@media (max-width: 720px) { .duo { grid-template-columns: 1fr; gap: 48px; } }
-
-/* install steps */
-.steps { list-style: none; counter-reset: s; padding: 0; margin: 0; max-width: 68ch; }
-.steps li { counter-increment: s; position: relative; padding: 0 0 28px 56px; }
-.steps li::before {
-  content: counter(s); position: absolute; left: 0; top: -2px; width: 36px; height: 36px; border-radius: 50%;
-  display: grid; place-items: center; font-weight: 800; border: 2px solid var(--red); color: var(--red);
+/* Bạn gõ, dKey viết */
+.rows { margin: 0; padding: 0; list-style: none; }
+.rows li { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); column-gap: 24px; align-items: baseline; min-height: 88px; padding: 18px 0; border-top: 1px solid var(--ke); }
+.rows li:last-child { border-bottom: 1px solid var(--ke); }
+.rows .k { grid-column: 1 / span 4; font: 500 18px/1.4 "JetBrains Mono", ui-monospace, monospace; color: var(--chi); overflow-wrap: anywhere; }
+.rows .r { grid-column: 5 / span 5; font-size: clamp(30px, 4.5vw, 52px); font-weight: 700; line-height: 1.25; letter-spacing: -.015em; }
+.rows .n { grid-column: 10 / span 3; font-size: 15px; color: var(--chi); line-height: 1.45; }
+@media (max-width: 599px) {
+  .rows li { grid-template-columns: 1fr; row-gap: 4px; }
+  .rows .k, .rows .r, .rows .n { grid-column: 1; }
 }
-.steps b { font-weight: 700; }
-pre { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; overflow-x: auto; font: 500 .9375rem/1.5 ui-monospace, "SF Mono", Menlo, monospace; }
+.legend-h { margin-top: 72px; }
+.legend { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); margin: 20px 0 0; padding: 0; list-style: none; border-top: 1px solid var(--ke); }
+.legend li { padding: 16px 0 18px; border-bottom: 1px solid var(--ke); }
+.legend li:not(:nth-child(7n)) { border-right: 1px solid var(--ke); padding-right: 8px; }
+.legend li:not(:nth-child(7n+1)) { padding-left: 16px; }
+.legend code { display: block; font-size: 15px; }
+.legend .g { font-size: 48px; font-weight: 700; line-height: 1.25; }
+@media (max-width: 599px) {
+  .legend { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .legend li { border-right: 0 !important; padding: 14px 0 14px 12px !important; }
+  .legend li:nth-child(4n+1) { padding-left: 0 !important; }
+  .legend li:not(:nth-child(4n)) { border-right: 1px solid var(--ke) !important; }
+  .legend .g { font-size: 40px; }
+}
+.vni { margin: 20px 0 0; }
+
+/* settings screenshot */
+.shotrow { align-items: start; }
+.shotbox { grid-column: 1 / span 8; position: relative; }
+.shotbox img { display: block; width: 100%; border-radius: 12px; }
+.pin { position: absolute; width: 26px; height: 26px; margin: -13px 0 0 -13px; border-radius: 50%; background: var(--muc); color: var(--giay); font: 700 14px/26px "Be Vietnam Pro", sans-serif; text-align: center; }
+.callouts { grid-column: 9 / span 4; margin: 0; padding: 0; list-style: none; counter-reset: c; }
+.callouts li { counter-increment: c; position: relative; padding: 0 0 24px 42px; }
+.callouts li::before { content: counter(c); position: absolute; left: 0; top: 0; width: 26px; height: 26px; border-radius: 50%; background: var(--muc); color: var(--giay); font: 700 14px/26px "Be Vietnam Pro", sans-serif; text-align: center; }
+@media (max-width: 899px) { .shotbox, .callouts { grid-column: 1 / -1; } .callouts { margin-top: 32px; } }
+
+/* proof */
+.proof { margin: 0; }
+.proof div { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); column-gap: 24px; align-items: baseline; padding: 28px 0; border-top: 1px solid var(--ke); }
+.proof div:last-child { border-bottom: 1px solid var(--ke); }
+.proof dt { grid-column: 1 / span 4; font-size: clamp(44px, 6vw, 72px); font-weight: 800; line-height: 1.1; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.proof dt kbd { font-size: .62em; vertical-align: .12em; margin-right: .1em; }
+.proof dd { grid-column: 5 / span 7; margin: 0; font-size: 18px; max-width: 60ch; }
+@media (max-width: 899px) { .proof dt { grid-column: 1 / span 2; } .proof dd { grid-column: 3 / -1; } }
+@media (max-width: 599px) { .proof div { grid-template-columns: 1fr; row-gap: 8px; } .proof dt, .proof dd { grid-column: 1; } .proof dt { font-size: 44px; } }
+
+/* switching from */
+.from { margin: 0; }
+.from div { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); column-gap: 24px; padding: 20px 0; border-top: 1px solid var(--ke); }
+.from div:last-child { border-bottom: 1px solid var(--ke); }
+.from dt { grid-column: 1 / span 4; font-weight: 700; font-size: 18px; }
+.from dd { grid-column: 5 / span 7; margin: 0; }
+@media (max-width: 599px) { .from div { grid-template-columns: 1fr; row-gap: 4px; } .from dt, .from dd { grid-column: 1; } }
+
+/* icons */
+.icons { text-align: center; }
+.icons h2 { text-align: left; }
+.icons figure { margin: 24px auto 0; max-width: 520px; }
+.icons figcaption { display: grid; grid-template-columns: repeat(3, 1fr); font-weight: 500; margin-top: 8px; }
+.icons p { margin: 24px auto 0; color: var(--chi); }
+
+/* install */
+.steps { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; }
+.steps li { border-top: 1px solid var(--ke); padding-top: 20px; }
+.steps .num { display: block; font-size: 40px; font-weight: 800; line-height: 1; color: var(--chi); margin-bottom: 16px; }
+@media (max-width: 899px) { .steps { grid-template-columns: 1fr; gap: 32px; } }
+.again-cta { margin-top: 48px; }
 
 /* faq */
-details { border-top: 1px solid var(--line); padding: 18px 0; max-width: 72ch; }
-details:last-of-type { border-bottom: 1px solid var(--line); }
-summary { cursor: pointer; font-weight: 700; font-size: 1.125rem; list-style: none; display: flex; justify-content: space-between; gap: 16px; }
+.faq > * { max-width: 760px; }
+details { border-top: 1px solid var(--ke); padding: 20px 0; }
+details:last-of-type { border-bottom: 1px solid var(--ke); }
+summary { cursor: pointer; font-weight: 700; font-size: 18px; list-style: none; display: flex; justify-content: space-between; gap: 16px; }
 summary::-webkit-details-marker { display: none; }
-summary::after { content: "+"; color: var(--red); font-weight: 500; font-size: 1.5rem; line-height: 1; }
-details[open] summary::after { content: "−"; }
-details p, details ul { color: var(--mute); margin: 12px 0 0; }
+summary::after { content: "+"; font-weight: 500; font-size: 26px; line-height: .9; transition: transform 200ms; flex: none; }
+details[open] summary::after { transform: rotate(45deg); }
+details p { margin: 12px 0 0; }
+pre { background: var(--phim); border: 1px solid var(--ke); border-radius: 10px; padding: 14px 16px; overflow-x: auto; margin: 12px 0 0; }
+pre code { color: var(--muc); }
 
-footer { border-top: 1px solid var(--line); padding: 40px 0 56px; color: var(--mute); font-size: .9375rem; }
-footer .wrap { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 16px 32px; align-items: center; }
-footer p { margin: 0; }
-footer img { height: 40px; display: block; }
+footer { padding: 48px 0 64px; }
+footer .wrap { position: relative; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 16px 32px; align-items: baseline; }
+footer .wrap::before { content: ""; position: absolute; left: 48px; right: 48px; top: -48px; border-top: 1px solid var(--ke); }
+@media (max-width: 899px) { footer .wrap::before { left: 32px; right: 32px; } }
+@media (max-width: 599px) { footer .wrap::before { left: 16px; right: 16px; } }
+footer p { margin: 0; color: var(--chi); }
+footer ul { display: flex; flex-wrap: wrap; gap: 8px 20px; margin: 0; padding: 0; list-style: none; }
+footer li a { display: inline-block; padding: 6px 0; }
 
 @media (prefers-reduced-motion: reduce) {
-  .out::after { animation: none; }
-  .keys kbd { transition: none; }
+  .caret { animation: none; }
+  summary::after { transition: none; }
+  .vn > i.in { animation: none; }
 }
 </style>
 </head>
 <body>
+<a class="skip" href="#noi-dung">Bỏ qua tới nội dung</a>
 
 <header>
   <div class="wrap">
-    <a class="brand" href="./"><img src="images/icon.png" alt="">dKey</a>
-    <nav>
-      <a href="#cai-dat">Cài đặt</a>
-      <a href="#hoi-dap">Hỏi đáp</a>
+    <a class="brand mk" href="#">đ dKey</a>
+    <nav aria-label="Mục lục">
+      <a class="d" href="#bang-go">Bảng gõ</a>
+      <a class="d" href="#tuy-chon">Tuỳ chọn</a>
+      <a class="d" href="#cai-dat">Cài đặt</a>
+      <a class="d" href="#hoi-dap">Hỏi đáp</a>
+      <a class="m" href="#cai-dat">Tải về</a>
       <a href="https://github.com/ninhhaidang/dkey">GitHub</a>
     </nav>
   </div>
 </header>
 
-<main>
+<main id="noi-dung">
   <div class="hero">
     <div class="wrap">
-      <h1>Bộ gõ Telex cho macOS. Gõ đúng dấu, nhẹ, riêng tư.</h1>
-
-      <div class="stage">
-        <p class="sr">Ví dụ: gõ các phím V i e e j t để ra chữ Việt.</p>
-        <div class="keys" id="keys" aria-hidden="true"></div>
-        <div class="out" id="out" aria-hidden="true">Việt Nam</div>
+      <div class="demo" id="demo" aria-hidden="true"><span class="word mk" id="word">Việt</span><span class="caret" id="caret"></span></div>
+      <div class="strokes">
+        <div class="keys" id="keys" aria-hidden="true">V i e <span class="mod">e</span> <span class="mod">j</span> t</div>
+        <button class="again" id="again" type="button" aria-disabled="true">Gõ từ khác</button>
       </div>
-
-      <div class="cta">
-        <a class="btn" href="https://github.com/ninhhaidang/dkey/releases/latest">
-          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3v10m-4.5-4.5L10 13l4.5-4.5M4 17h12"/></svg>
-          Tải dKey miễn phí
-        </a>
-        <p class="req">macOS 14 trở lên · Mac chip Apple Silicon · khoảng 4 MB</p>
+      <div class="grid">
+        <h1>Gõ tiếng Việt trên Mac, đúng từng dấu.</h1>
+        <p class="lead">Bộ gõ Telex và VNI miễn phí, mã nguồn mở. Nhẹ, quen tay như EVKey, và không thu thập bất cứ thứ gì bạn gõ.</p>
+        <div class="cta">
+          <a class="btn" href="https://github.com/ninhhaidang/dkey/releases/latest">Tải dKey cho Mac</a>
+          <a href="https://github.com/ninhhaidang/dkey">Xem mã nguồn trên GitHub</a>
+        </div>
+        <p class="req">macOS 14 trở lên · Apple Silicon · 2,6 MB</p>
       </div>
     </div>
   </div>
 
-  <div class="wrap">
-    <img class="shot" src="images/settings-general-light.png" width="760" height="580" alt="Cửa sổ cài đặt của dKey, trang Chung">
-  </div>
-
-  <section>
+  <section id="bang-go">
     <div class="wrap">
-      <h2>Bỏ dấu ở đâu cũng được</h2>
-      <p class="lede">Gõ dấu ngay sau nguyên âm hay để cuối từ đều ra cùng một chữ. dKey tự đặt dấu vào đúng chỗ.</p>
-      <table class="spec">
-        <thead><tr><th scope="col">Bạn gõ</th><th scope="col">Kết quả</th></tr></thead>
-        <tbody>
-          <tr><td><code>Vieejt Nam</code></td><td class="res">Việt Nam</td></tr>
-          <tr><td><code>tieengs</code> hoặc <code>tieesng</code></td><td class="res">tiếng</td></tr>
-          <tr><td><code>dduwowngf</code>, <code>nguoiwf</code></td><td class="res">đường, người</td></tr>
-          <tr><td><code>hoaf</code>, <code>thuyr</code></td><td class="res">hòa, thủy <span class="note">hoặc hoà, thuỷ nếu chọn kiểu đặt dấu mới</span></td></tr>
-          <tr><td><code>ass</code></td><td class="res">as <span class="note">gõ lặp phím để huỷ dấu</span></td></tr>
-          <tr><td><code>window</code>, <code>google</code></td><td class="res">window, google <span class="note">từ tiếng Anh được giữ nguyên khi gõ xong</span></td></tr>
-        </tbody>
-      </table>
+      <h2>Bạn gõ, dKey viết</h2>
+      <p class="sub">Đặt dấu ngay sau nguyên âm hay để cuối từ đều ra cùng một chữ. dKey tự đưa dấu về đúng chỗ.</p>
+      <ul class="rows">
+        <li><span class="k">Vieejt Nam · Vie6t5 Nam</span><span class="r mk">Việt Nam</span><span class="n">Telex hoặc VNI</span></li>
+        <li><span class="k">tieengs · tieesng</span><span class="r mk">tiếng</span><span class="n">bỏ dấu ở đâu cũng được</span></li>
+        <li><span class="k">dduwowngf · nguoiwf</span><span class="r mk">đường · người</span><span class="n"></span></li>
+        <li><span class="k">ddawsk lawsk</span><span class="r mk">đắk lắk</span><span class="n"></span></li>
+        <li><span class="k">hoaf · thuyr</span><span class="r mk">hoà · thuỷ</span><span class="n">kiểu mới mặc định, như EVKey</span></li>
+        <li><span class="k">nhana · dayd</span><span class="r mk">nhân · đay</span><span class="n">gõ mũ, móc, đ ở cuối từ</span></li>
+        <li><span class="k">window</span><span class="r">window</span><span class="n">giữ nguyên từ tiếng Anh</span></li>
+        <li><span class="k">ass</span><span class="r">as</span><span class="n">gõ lặp phím để huỷ dấu</span></li>
+      </ul>
+
+      <h3 class="legend-h">Mỗi phím một nét dấu</h3>
+      <ul class="legend">
+        <li><code>aa</code><span class="g mk">â</span></li>
+        <li><code>aw</code><span class="g mk">ă</span></li>
+        <li><code>ee</code><span class="g mk">ê</span></li>
+        <li><code>oo</code><span class="g mk">ô</span></li>
+        <li><code>ow</code><span class="g mk">ơ</span></li>
+        <li><code>uw</code><span class="g mk">ư</span></li>
+        <li><code>dd</code><span class="g mk">đ</span></li>
+        <li><code>s</code><span class="g mk">á</span></li>
+        <li><code>f</code><span class="g mk">à</span></li>
+        <li><code>r</code><span class="g mk">ả</span></li>
+        <li><code>x</code><span class="g mk">ã</span></li>
+        <li><code>j</code><span class="g mk">ạ</span></li>
+        <li><code>z</code><span class="g">a</span></li>
+      </ul>
+      <p class="small vni">VNI: 6 mũ · 7 móc · 8 trăng · 9 đ · 1 sắc · 2 huyền · 3 hỏi · 4 ngã · 5 nặng · 0 xoá dấu</p>
+      <p><a href="https://github.com/ninhhaidang/dkey/blob/main/docs/telex-spec.md">Đọc đặc tả bộ gõ</a></p>
+    </div>
+  </section>
+
+  <section id="tuy-chon">
+    <div class="wrap">
+      <h2>Gõ thử ngay trong cài đặt</h2>
+      <p class="sub">Mọi thay đổi có hiệu lực ngay. Đổi kiểu gõ, phím chuyển hay cách đặt dấu rồi gõ thử luôn ở ô trên cùng. Cửa sổ theo phong cách Cài đặt hệ thống, tự đổi theo chế độ sáng và tối.</p>
+      <div class="grid shotrow">
+        <div class="shotbox">
+          <img src="images/settings-typing-light.png" width="1572" height="1196" loading="lazy" alt="Trang Gõ phím trong cài đặt dKey: ô Gõ thử, phím chuyển Việt/Anh và vị trí dấu thanh">
+          <span class="pin" style="left:22%;top:14.5%" aria-hidden="true">1</span>
+          <span class="pin" style="left:97%;top:45.8%" aria-hidden="true">2</span>
+          <span class="pin" style="left:59.6%;top:80.6%" aria-hidden="true">3</span>
+        </div>
+        <ol class="callouts">
+          <li>Ô Gõ thử: gõ Telex, thấy kết quả ngay.</li>
+          <li>Phím chuyển Việt/Anh: mặc định <kbd>⌃</kbd><kbd>⇧</kbd>, bấm vào để đổi.</li>
+          <li>Vị trí dấu: hoà, thuỷ hay hòa, thủy.</li>
+        </ol>
+      </div>
     </div>
   </section>
 
   <section>
     <div class="wrap">
       <h2>Vì sao chọn dKey</h2>
-      <dl class="why">
-        <div><dt>Gõ đúng</dt><dd>Được kiểm thử với hơn 150 nghìn trường hợp, sinh từ khoảng 14 nghìn âm tiết tiếng Việt, mỗi âm tiết với nhiều cách gõ khác nhau.</dd></div>
-        <div><dt>Nhẹ</dt><dd>Cả app khoảng 4 MB, viết bằng Swift, chỉ thêm Sparkle để tự cập nhật, không chiếm chỗ trong Dock.</dd></div>
-        <div><dt>Riêng tư</dt><dd>dKey không thu thập dữ liệu. Phím bạn gõ chỉ được xử lý trên máy. Kết nối mạng duy nhất là mỗi ngày hỏi GitHub có bản mới không, và bạn tắt được.</dd></div>
-        <div><dt>Hợp với macOS</dt><dd>Cài đặt theo phong cách Cài đặt hệ thống, tự đổi theo chế độ sáng và tối. Mã nguồn mở, giấy phép MIT.</dd></div>
+      <dl class="proof">
+        <div><dt>293.000</dt><dd><b>Gõ đúng.</b> Bộ gõ được kiểm thử với hơn 293 nghìn trường hợp Telex và VNI, sinh từ hơn 14 nghìn âm tiết tiếng Việt.</dd></div>
+        <div><dt>2,6 MB</dt><dd><b>Nhẹ.</b> File cài đặt 2,6 MB, app khoảng 5 MB. Viết bằng Swift, chỉ dùng một thư viện ngoài là Sparkle để tự cập nhật.</dd></div>
+        <div><dt>0</dt><dd><b>Riêng tư.</b> Không thu thập dữ liệu. Mọi phím bạn gõ chỉ được xử lý trên máy. Mỗi ngày dKey hỏi GitHub một lần xem có bản mới, và bạn tắt được.</dd></div>
+        <div><dt aria-label="Control Shift"><kbd>⌃</kbd><kbd>⇧</kbd></dt><dd><b>Quen tay.</b> Phím chuyển, kiểu gõ, dấu kiểu mới và bảng gõ tắt giống EVKey, chuyển sang là gõ được ngay.</dd></div>
       </dl>
     </div>
   </section>
 
   <section>
-    <div class="wrap duo">
-      <div>
-        <h3>Chuyển Việt / Anh bằng một phím tắt</h3>
-        <div class="combo" aria-label="Control Shift"><kbd>⌃</kbd><kbd>⇧</kbd></div>
-        <p>Đổi sang tổ hợp bất kỳ, như ⌃⌥Space. Thanh menu hiện chữ <b>V</b> khi gõ tiếng Việt và <b>E</b> khi gõ tiếng Anh.</p>
-        <ul>
-          <li>Gõ <code>[</code> thành ơ, <code>]</code> thành ư như Unikey.</li>
-          <li>Sửa lỗi lặp chữ trong thanh địa chỉ trình duyệt và Excel.</li>
-          <li>Tự mở khi đăng nhập.</li>
-        </ul>
-      </div>
-      <div>
-        <h3>Ba icon để chọn</h3>
-        <p>Đỏ, Than chì hoặc Trắng. Icon đổi ngay trong Finder.</p>
-        <img src="images/icons.png" width="852" height="258" alt="Ba icon dKey: Đỏ, Than chì và Trắng">
-      </div>
+    <div class="wrap">
+      <h2>Chuyển từ EVKey, Unikey hay OpenKey</h2>
+      <dl class="from">
+        <div><dt>Kiểu gõ</dt><dd>Telex, VNI, Simple Telex 1, Simple Telex 2, Telex + VNI.</dd></div>
+        <div><dt>Vị trí dấu</dt><dd>Kiểu mới <b>hoà, thuỷ</b> mặc định như EVKey, hoặc kiểu cũ <b>hòa, thủy</b>.</dd></div>
+        <div><dt>Phím chuyển</dt><dd><kbd>⌃</kbd><kbd>⇧</kbd> như EVKey, đổi được sang tổ hợp bất kỳ.</dd></div>
+        <div><dt>Gõ tắt</dt><dd>Nhập và xuất file <code>evkmacro.txt</code> của EVKey, tự khớp hoa/thường.</dd></div>
+        <div><dt>Theo từng ứng dụng</dt><dd>Tự nhớ Việt/Anh cho từng app, và một danh sách app luôn gõ tiếng Anh.</dd></div>
+        <div><dt>Tiện ích nhỏ</dt><dd><code>[</code> thành ơ, <code>]</code> thành ư; tự khôi phục từ tiếng Anh; tự viết hoa đầu câu; phím trả lại từ vừa gõ (mặc định Esc).</dd></div>
+        <div><dt>Trình duyệt, Spotlight</dt><dd>Chống lỗi dấu khi ô nhập tự gợi ý chữ, không chèn ký tự phụ vào Terminal.</dd></div>
+      </dl>
+    </div>
+  </section>
+
+  <section class="icons">
+    <div class="wrap">
+      <h2>Ba icon, một chữ đ</h2>
+      <figure>
+        <img src="images/icons.png" width="864" height="256" loading="lazy" alt="Ba icon dKey: Đỏ, Than chì và Trắng">
+        <figcaption><span>Đỏ</span><span>Than chì</span><span>Trắng</span></figcaption>
+      </figure>
+      <p>Chọn ở mục Biểu tượng ứng dụng trong trang Chung. Icon đổi ngay trong Finder.</p>
     </div>
   </section>
 
   <section id="cai-dat">
     <div class="wrap">
-      <h2>Cài đặt</h2>
-      <p class="lede">Cần macOS 14 Sonoma trở lên và máy Mac chip Apple Silicon (M1 trở lên).</p>
+      <h2>Cài đặt trong một phút</h2>
+      <p class="sub">Cần macOS 14 Sonoma trở lên và máy Mac chip Apple Silicon (M1 trở lên).</p>
       <ol class="steps">
-        <li>Tải file <b>dKey-x.y.z.dmg</b> mới nhất ở <a href="https://github.com/ninhhaidang/dkey/releases/latest">trang Releases</a>.</li>
-        <li>Mở file DMG và kéo <b>dKey</b> vào thư mục <b>Applications</b>.</li>
-        <li>Mở dKey. Lần đầu, macOS sẽ chặn vì app chưa được Apple notarize. Xem <a href="#hoi-dap">cách mở</a> bên dưới.</li>
-        <li>Bấm biểu tượng dKey trên thanh menu, chọn <b>Cấp quyền Trợ năng…</b> rồi bật dKey trong danh sách. Xong, bấm <b>⌃⇧</b> để chuyển Việt / Anh.</li>
+        <li><span class="num">1</span><h3>Tải dKey</h3><p>Tải file <code>dKey-x.y.z.dmg</code>, mở ra và kéo <b>dKey</b> vào <b>Applications</b>.</p></li>
+        <li><span class="num">2</span><h3>Mở lần đầu</h3><p>macOS chặn vì app chưa được Apple notarize. Vào <b>Cài đặt hệ thống › Quyền riêng tư &amp; Bảo mật</b> và bấm <b>Vẫn mở</b>.</p></li>
+        <li><span class="num">3</span><h3>Cấp quyền Trợ năng</h3><p>Bấm biểu tượng dKey trên thanh menu, chọn <b>Cấp quyền Trợ năng…</b>, bật dKey. Xong, bấm <kbd>⌃</kbd><kbd>⇧</kbd> để chuyển Việt/Anh.</p></li>
       </ol>
+      <a class="btn again-cta" href="https://github.com/ninhhaidang/dkey/releases/latest">Tải dKey cho Mac</a>
     </div>
   </section>
 
   <section id="hoi-dap">
-    <div class="wrap">
-      <h2>Hỏi đáp</h2>
+    <div class="wrap faq">
+      <h2>Câu hỏi thường gặp</h2>
       <details>
         <summary>macOS báo không thể mở dKey</summary>
-        <p>Vào <b>Cài đặt hệ thống → Quyền riêng tư &amp; Bảo mật</b>, kéo xuống dưới và bấm <b>Vẫn mở</b>. Hoặc chạy lệnh sau trong Terminal:</p>
-        <pre>xattr -dr com.apple.quarantine /Applications/dKey.app</pre>
+        <p>dKey chưa được Apple notarize nên macOS chặn ở lần mở đầu tiên. Vào <b>Cài đặt hệ thống › Quyền riêng tư &amp; Bảo mật</b>, kéo xuống dưới và bấm <b>Vẫn mở</b>. Hoặc chạy lệnh sau trong Terminal:</p>
+        <pre><code>xattr -dr com.apple.quarantine /Applications/dKey.app</code></pre>
       </details>
       <details>
         <summary>Đã cấp quyền Trợ năng nhưng vẫn không gõ được tiếng Việt</summary>
-        <p>Thường gặp sau khi cập nhật dKey hoặc đổi icon. Vào <b>Cài đặt hệ thống → Quyền riêng tư &amp; Bảo mật → Trợ năng</b>, xoá dKey bằng nút <b>−</b>, rồi mở lại dKey và cấp quyền lại.</p>
+        <p>Thường gặp sau khi cập nhật dKey hoặc đổi icon. Vào <b>Cài đặt hệ thống › Quyền riêng tư &amp; Bảo mật › Trợ năng</b>, xoá dKey bằng nút <b>−</b>, rồi mở lại dKey và cấp quyền lại.</p>
       </details>
       <details>
         <summary>Gõ trong thanh địa chỉ trình duyệt bị lặp chữ</summary>
         <p>Bật <b>Chống lỗi dấu khi ô nhập tự gợi ý chữ</b> ở trang Nâng cao (mặc định đã bật). Nếu gặp ký tự lạ trong một app nào đó, hãy thử tắt tuỳ chọn này.</p>
+      </details>
+      <details>
+        <summary>dKey có gửi gì lên mạng không?</summary>
+        <p>Không. Mọi phím chỉ được xử lý trên máy. Kết nối mạng duy nhất là mỗi ngày hỏi GitHub một lần xem có bản mới, bạn tắt được ở trang Chung.</p>
       </details>
       <details>
         <summary>dKey có chạy trên máy Intel không?</summary>
@@ -273,50 +376,77 @@ footer img { height: 40px; display: block; }
 
 <footer>
   <div class="wrap">
-    <p>dKey là phần mềm mã nguồn mở theo <a href="https://github.com/ninhhaidang/dkey/blob/main/LICENSE">giấy phép MIT</a>. Cách gõ được đối chiếu với <a href="https://github.com/tuyenvm/OpenKey">OpenKey</a>.</p>
-    <a href="https://buymeacoffee.com/ninhhaidang"><img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" alt="Mời mình một ly cà phê" width="174" height="48"></a>
+    <p><span class="brand mk" style="font-size:20px;color:var(--muc)">đ dKey</span>&nbsp;&nbsp;Làm ở Việt Nam, cho người gõ tiếng Việt.</p>
+    <ul>
+      <li><a href="https://github.com/ninhhaidang/dkey">GitHub</a></li>
+      <li><a href="https://github.com/ninhhaidang/dkey/blob/main/docs/telex-spec.md">Đặc tả bộ gõ</a></li>
+      <li><a href="https://github.com/ninhhaidang/dkey/issues/new">Báo lỗi</a></li>
+      <li><a href="https://buymeacoffee.com/ninhhaidang">Ủng hộ</a></li>
+      <li><a href="https://github.com/ninhhaidang/dkey/blob/main/LICENSE">Giấy phép MIT</a></li>
+    </ul>
   </div>
 </footer>
 
 <script>
-// Each demo: the keys pressed and what the screen shows after each key.
-const demos = [
-  ["Vieejt Nam", ["V","Vi","Vie","Viê","Việ","Việt","Việt ","Việt N","Việt Na","Việt Nam"]],
-  ["dduwowngf", ["d","đ","đu","đư","đưo","đươ","đươn","đương","đường"]],
-  ["tieesng", ["t","ti","tie","tiê","tiế","tiến","tiếng"]],
-  ["nguoiwf", ["n","ng","ngu","nguo","nguoi","ngươi","người"]],
-  ["ddawsk lawsk", ["d","đ","đa","đă","đắ","đắk","đắk ","đắk l","đắk la","đắk lă","đắk lắ","đắk lắk"]],
-];
-demos.forEach(([k, f]) => console.assert(k.length === f.length, "demo frames mismatch: " + k));
-
-const keysEl = document.getElementById("keys"), outEl = document.getElementById("out");
-const render = (keys, upto) => {
-  keysEl.replaceChildren(...[...keys].slice(0, upto + 1).map((c, i) => {
-    const k = document.createElement("kbd");
-    k.textContent = c === " " ? "Space" : c;
-    if (i === upto) k.className = "now";
-    return k;
-  }));
+// Red marks: wrap every letter that carries a diacritic (or đ) as <span.vn><i>full</i><b>base</b></span>.
+const base = c => c === "đ" ? "d" : c === "Đ" ? "D" : c.normalize("NFD").replace(/[̀-ͯ]/g, "").normalize("NFC");
+const letter = (c, prev, fresh) => {
+  if (base(c) === c) return document.createTextNode(c);
+  const s = document.createElement("span"); s.className = "vn";
+  const add = (t, cls) => { const i = document.createElement("i"); i.textContent = t; if (cls) i.className = cls; s.append(i); };
+  if (prev && base(prev) !== prev) add(prev);  // old marks stay put while the new one inks in
+  add(c, fresh ? "in" : "");
+  const b = document.createElement("b"); b.textContent = base(c); b.setAttribute("aria-hidden", "true"); s.append(b);
+  return s;
 };
+const paint = (el, text, prevText, changedAt) => el.replaceChildren(...[...text].map((c, i) => letter(c, i === changedAt ? [...(prevText || "")][i] : null, i === changedAt)));
+document.querySelectorAll(".mk").forEach(el => { if (el.id !== "word") paint(el, el.textContent); });
 
-if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
-  render(demos[0][0], demos[0][0].length - 1);
-  keysEl.lastChild.className = "";
-} else {
-  const sleep = ms => new Promise(r => setTimeout(r, ms));
-  (async () => {
-    for (let d = 0; ; d = (d + 1) % demos.length) {
-      const [keys, frames] = demos[d];
-      for (let i = 0; i < keys.length; i++) {
-        render(keys, i);
-        outEl.textContent = frames[i];
-        await sleep(keys[i] === " " ? 260 : 170 + Math.random() * 90);
-      }
-      keysEl.lastChild.className = "";
-      await sleep(1900);
-    }
-  })();
+// Hero: each step is [key, is a mark key (adds a diacritic, no letter), word on screen].
+const words = [
+  [["V",0,"V"],["i",0,"Vi"],["e",0,"Vie"],["e",1,"Viê"],["j",1,"Việ"],["t",0,"Việt"]],
+  [["d",0,"d"],["d",1,"đ"],["e",0,"đe"],["j",1,"đẹ"],["p",0,"đẹp"]],
+  [["n",0,"n"],["h",0,"nh"],["a",0,"nha"],["a",1,"nhâ"],["n",0,"nhân"],["x",1,"nhẫn"]],
+  [["p",0,"p"],["h",0,"ph"],["o",0,"pho"],["w",1,"phơ"],["r",1,"phở"]],
+];
+words.forEach(w => w.forEach(([k, m, t], i) => console.assert(!i || t.length === w[i - 1][2].length + (m ? 0 : 1), "demo step", t)));
+
+const demo = document.getElementById("demo"), wordEl = document.getElementById("word"), caret = document.getElementById("caret");
+const keysEl = document.getElementById("keys"), again = document.getElementById("again");
+const keyLine = (w, upto) => w.slice(0, upto).map(([k, m]) => m ? `<span class="mod">${k}</span>` : k).join(" ");
+let n = 0, busy = false;
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const motion = document.documentElement.classList.contains("js");
+
+async function type(w) {
+  busy = true; again.setAttribute("aria-disabled", "true");
+  caret.style.display = "";
+  let prev = "";
+  for (let i = 0; i < w.length; i++) {
+    const [, m, t] = w[i];
+    let changed = -1;
+    if (m) changed = [...t].findIndex((c, j) => c !== [...prev][j]);
+    paint(wordEl, t, prev, changed);
+    keysEl.innerHTML = keyLine(w, i + 1);
+    demo.classList.add("on");
+    prev = t;
+    await sleep(130 + (m ? 90 : 0));
+  }
+  busy = false; again.setAttribute("aria-disabled", "false");
+  setTimeout(() => { if (!busy) caret.style.display = "none"; }, 1600);
 }
+function show(w) { paint(wordEl, w[w.length - 1][2]); keysEl.innerHTML = keyLine(w, w.length); caret.style.display = "none"; }
+
+if (motion) {
+  Promise.race([document.fonts.load('800 1em "Be Vietnam Pro"', "Việt"), sleep(1200)]).then(() => sleep(300)).then(() => type(words[0]));
+} else {
+  show(words[0]); again.setAttribute("aria-disabled", "false");
+}
+again.addEventListener("click", () => {
+  if (again.getAttribute("aria-disabled") === "true") return;
+  n = (n + 1) % words.length;
+  motion ? type(words[n]) : show(words[n]);
+});
 </script>
 </body>
 </html>
