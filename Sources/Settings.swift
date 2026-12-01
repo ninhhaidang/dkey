@@ -163,21 +163,31 @@ struct TypingPage: View {
             } footer: {
                 Text(methodHint(method))
             }
-            Section("Bỏ dấu & chính tả") {
+            Section("Bỏ dấu") {
                 Toggle(isOn: $oldTone) { Row(title: "Đặt dấu kiểu cũ", desc: "hòa, thủy. Tắt để dùng kiểu mới như EVKey: hoà, thuỷ.") }
                 Toggle(isOn: $free) { Row(title: "Đặt dấu tự do", desc: "Bỏ dấu mũ/móc/đ ở cuối từ (nhana → nhân, dayd → đay).") }
+                if supportsBrackets {
+                    Toggle(isOn: $bracket) { Row(title: "Gõ [ thành ơ, ] thành ư", desc: "Giống EVKey / Unikey. Gõ đúp để ra dấu ngoặc.") }
+                }
+            }
+            // Options that only work with spell check sit under it and appear only while it is on (a greyed-out ON switch read as stuck).
+            Section {
                 Toggle(isOn: $spell) { Row(title: "Kiểm tra chính tả", desc: "Chặn bỏ dấu ở từ sai chính tả. Tắt để bỏ dấu tự do mọi chuỗi.") }
-                Toggle(isOn: spell ? $fjwz : .constant(false)) { Row(title: "Cho phép f, j, w, z làm phụ âm đầu", desc: "Gõ được fá, jì, zậy, wá khi bật kiểm tra chính tả.") }
-                    .disabled(!spell)
-                Toggle(isOn: $bracket) { Row(title: "Gõ [ thành ơ, ] thành ư", desc: "Giống EVKey / Unikey (áp dụng cho Telex). Gõ đúp để ra dấu ngoặc.") }
-                    .disabled(!supportsBrackets)
+                if spell {
+                    Toggle(isOn: $restore) { Row(title: "Tự khôi phục từ tiếng Anh", desc: "window, google giữ nguyên khi gõ xong từ.") }
+                    Toggle(isOn: $fjwz) { Row(title: "Cho phép f, j, w, z làm phụ âm đầu", desc: "Gõ được fá, jì, zậy, wá.") }
+                }
+            } header: {
+                Text("Chính tả")
+            } footer: {
+                if !spell { Text("Bật Kiểm tra chính tả để dùng thêm: tự khôi phục từ tiếng Anh, cho phép f, j, w, z làm phụ âm đầu.") }
             }
             Section("Tự động") {
-                Toggle(isOn: spell ? $restore : .constant(false)) { Row(title: "Tự khôi phục từ tiếng Anh", desc: "window, google giữ nguyên khi gõ xong từ.") }
-                    .disabled(!spell)
                 Toggle(isOn: $autoCap) { Row(title: "Tự viết hoa đầu câu", desc: "Viết hoa chữ cái đầu sau Enter và dấu . ! ? kèm dấu cách.") }
             }
         }
+        .animation(.default, value: spell)
+        .animation(.default, value: methodRaw)
         .formStyle(.grouped)
         .onChange(of: methodRaw) { _, v in inputMethod = InputMethod(rawValue: v) ?? .telex; clearContext(); SettingsModel.shared.refresh() }
         .onChange(of: oldTone) { _, v in oldToneStyle = v }
