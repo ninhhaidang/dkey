@@ -65,7 +65,12 @@ for (k, want) in [("window", true), ("windows", true), ("google", true), ("text"
                   // rare real rimes and oo loanwords stay; p final needs sắc/nặng at the end of the word
                   ("uwmf", false), ("huwnf", false), ("khuaang", false), ("tuyps", false), ("ngoaps", false), ("oawpj", false),
                   ("nhoepj", false), ("loengr", false), ("choecs", false), ("leeng", false), ("yeengr", false), ("soosoc", false),
-                  ("goofong", false), ("corp", true), ("mapf", true)]
+                  ("goofong", false), ("corp", true), ("mapf", true),
+                  // qu / gi / 3-char initial + w; reach-back đ revert vs English words; non-adjacent w stays frozen
+                  ("quus", true), ("quuw", false), ("giis", false), ("nghw", false),
+                  ("didd", false), ("dadd", false), ("daydd", false),
+                  ("daddy", true), ("diddle", true), ("dodder", true), ("dudding", true),
+                  ("downward", true), ("downwind", true), ("winwin", true)]
 where shouldRestore(k) != want { restoreBad += 1; print("  [restore] \(k): got \(!want), want \(want)") }
 bracketKeys = true
 for k in ["cos[[", "ddaay[[", "muas]]", "tooi[["] where shouldRestore(k) { restoreBad += 1; print("  [restore] \(k) (brackets): got true, want false") }
@@ -109,7 +114,7 @@ oldToneStyle = true
 for (x, more, want) in [("hoá", "f", "hòa"), ("khoả", "f", "khòa"), ("toá", "n", "toán")] {
     guard let r = retone(x), telex(r + more) == want else { rawBad += 1; print("  [retone] \(x) + \(more): \(retone(x).map { telex($0 + more) } ?? "nil"), want \(want)"); continue }
 }
-for x in ["as", "aw", "aa", "dd", "w", "windows", "boss", "ưindow", "gôgle", "tẽt", "Đắk", "thuơ", "Thuở", "KW"] {
+for x in ["as", "aw", "aa", "dd", "w", "did", "dad", "windows", "boss", "ưindow", "gôgle", "tẽt", "Đắk", "thuơ", "Thuở", "KW"] {
     oldToneStyle = true
     if telex(rawKeys(x)) != x { rawBad += 1; print("  [raw] \(x): rawKeys=\(rawKeys(x))") }
 }

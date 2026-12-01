@@ -47,6 +47,10 @@ let englishCases: [(String, String)] = [
     ("taojo", "tạoo"), ("keoo", "keoo"), ("oroooo", "ỏooo"), ("orooo", "ỏoo"), ("taojoo", "tạooo"),
     // â/ê/ô never follow ư; Ww keeps the capital
     ("wfaa", "ừaa"), ("uwaa", "ưaa"), ("Wwindows", "Windows"), ("Ww", "W"), ("gisww", "gíw"),
+    // qu / gi / 3-char initial + w; full ươ revert; reach-back đ revert
+    ("nghw", "nghw"), ("ghw", "ghw"), ("qw", "qw"), ("quw", "quw"), ("quuw", "quuw"), ("ngiw", "ngiw"), ("giis", "giis"),
+    ("dduwoww", "đuow"), ("thuwoww", "thuow"), ("uwoww", "uow"),
+    ("didd", "did"), ("dadd", "dad"), ("dodd", "dod"), ("daydd", "dayd"),
 ]
 
 // Cases kept from the earlier hand-written Tests/main.swift. `old` = tone style, `br` = bracketKeys.

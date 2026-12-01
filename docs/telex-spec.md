@@ -22,8 +22,8 @@ Ngoài phạm vi: VNI/Simple Telex, từ điển tiếng Anh, nhớ ngôn ngữ 
 ## 2. Gõ lặp để hoàn lại, và khoá từ
 
 - **Gõ lặp:** gõ phím biến đổi lần thứ hai thì hoàn lại về chữ thường.
-  - `aaa → aa`, `eee → ee`, `ooo → oo`, `ddd → dd`
-  - `aww → aw`, `oww → ow`, `uww → uw`, `ww → w`
+  - `aaa → aa`, `eee → ee`, `ooo → oo`, `ddd → dd`, `didd → did`, `daydd → dayd`
+  - `aww → aw`, `oww → ow`, `uww → uw`, `ww → w`, `dduwoww → đuow`
   - `ass → as`, `aff → af`, `ajj → aj`
 - **Khoá từ:** sau khi hoàn lại, mọi phím tiếp theo trong từ là chữ thường.
   - `asss → ass`, `aaaa → aaa`, `dddd → ddd` (không theo lỗi `dđ` của OpenKey)
@@ -36,8 +36,8 @@ Ngoài phạm vi: VNI/Simple Telex, từ điển tiếng Anh, nhớ ngôn ngữ 
 - **`w` đứng một mình → ư**:
   - ở đầu từ: `w → ư`
   - sau một phụ âm: `tw → tư`
-  - sau tr, th, ch, nh, ng, kh, gi, ph, gh: `giwf → giừ`, `nhw → như`
-- **`w` là chữ thường** khi đứng sau w, e, y, f, j, k, z: `kw → kw`.
+  - sau tr, th, ch, nh, ng, kh, gi, ph: `giwf → giừ`, `nhw → như`
+- **`w` là chữ thường** khi đứng sau w, e, y, f, j, k, z, q, gh, ngh, qu: `kw → kw`, `nghw → nghw`, `quw → quw`.
 - **Một nguyên âm:** a → ă, o → ơ, u → ư.
 - **Hai nguyên âm:**
   - `uo → ươ`: `huow → hươ`, `tuowi → tươi`.
@@ -100,7 +100,7 @@ Ngoài phạm vi: VNI/Simple Telex, từ điển tiếng Anh, nhớ ngôn ngữ 
   - `boss → bos`: lần `s` thứ hai là hoàn lại; muốn ra `boss` thì gõ `bosss`.
 - **Hoàn lại cố ý** (`ass`, `boss`, `wwindows`, `xooong`) không bị khôi phục, trừ khi đó là từ tiếng Anh:
   - chữ còn dấu tiếng Việt: `express → êps` được khôi phục thành `express`;
-  - sau dấu thanh vừa huỷ còn nguyên âm: `message → mesage`, `office → ofice` được khôi phục thành `message`, `office`.
+  - sau dấu vừa huỷ (dấu thanh hoặc `đ` ghép từ cuối từ) còn nguyên âm: `message → mesage`, `office → ofice`, `daddy`, `diddle`, `dodder` được khôi phục đầy đủ.
 - **`đ` đứng riêng và viết tắt in hoa có `Đ`** không bị khôi phục: `dd → đ`, `DDN → ĐN`, `DDHQG → ĐHQG`, `DDHY → ĐHY`.
 - Hoàn lại bằng `[[`/`]]` (khi bật `[ → ơ`) luôn là cố ý: `cos[[ → có[`.
 - **Bấm chuột:** chỉ kết thúc từ, không gửi gì.
@@ -118,7 +118,7 @@ Ngoài phạm vi: VNI/Simple Telex, từ điển tiếng Anh, nhớ ngôn ngữ 
 
 ## 8. Gửi phím vào ứng dụng
 
-- **Cách gửi:** gửi N lần Backspace (keycode 51), rồi chuỗi Unicode NFC, mỗi sự kiện tối đa 20 ký tự UTF-16 (giới hạn của CGEvent).
+- **Cách gửi:** chỉ xoá phần khác ở cuối từ bằng N lần Backspace (keycode 51), rồi gửi phần đuôi Unicode NFC mới, mỗi sự kiện tối đa 20 ký tự UTF-16 (giới hạn của CGEvent).
 - **Mẹo chống gợi ý tự điền** (bật mặc định, có ô tắt):
   - Trước khi xoá lùi, gõ U+202F rồi xoá thêm một lần, để mất gợi ý đang được chọn trong thanh địa chỉ Chrome/Safari, Excel…
   - Không áp dụng khi chỉ cần thêm chữ, không cần xoá lùi.

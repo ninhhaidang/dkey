@@ -9,7 +9,7 @@ var tap: CFMachPort? = CFMachPortCreate(nil, { _, _, _, _ in }, nil, nil)  // no
 var recording = false
 var hotkey: (mods: UInt64, key: Int64, label: String) = (0, -1, "")
 func symbols(_ m: UInt64) -> String { "⌃⇧" }
-final class H { func recordHotkey() {} }
+final class H { func recordHotkey() {}; func cancelRecording() {} }
 final class FakeUpdater { var automaticallyChecksForUpdates = true }
 struct FakeController { let updater = FakeUpdater() }
 let updater = FakeController()  // stands in for Sparkle's SPUStandardUpdaterController

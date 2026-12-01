@@ -5,7 +5,7 @@ import Foundation
 // longer become a valid syllable; w by pair rules; final c/ch/k/t take only sắc/nặng; shouldRestore() and rawKeys() cover §6/§7.
 // shortcut: no VNI, no English dictionary (valid-looking words like "test" become "tét"); upgrade if users complain.
 
-private struct Unit { var base: Character; var upper: Bool; var shape: String }
+private struct Unit { var base: Character; var upper: Bool; var shape: String; var fromW = false }
 
 var oldToneStyle = false  // false: hoà, khoẻ, nguỵ  true: hòa, khỏe, ngụy
 
@@ -45,7 +45,8 @@ private func vowelRun(_ u: [Unit]) -> [Int]? {
     var v = [end]
     while let f = v.first, f > 0, vowels.contains(u[f - 1].base) { v.insert(f - 1, at: 0) }
     if v.count > 1, let f = v.first, f > 0,
-       (u[f].base == "u" && u[f - 1].base == "q") || (u[f].base == "i" && u[f - 1].base == "g") { v.removeFirst() }
+       (u[f].base == "u" && u[f - 1].base == "q" && u[v[1]].base != "u")
+       || (u[f].base == "i" && u[f - 1].base == "g" && u[v[1]].base != "i") { v.removeFirst() }
     return v
 }
 
@@ -95,6 +96,7 @@ private func syllable(_ u: [Unit], _ tone: String, complete: Bool) -> Bool {
 
 // Which vowels a w turns into ă/ơ/ư (spec §3). After th only the o of uo is hooked, so thuở can be typed.
 private func wTargets(_ u: [Unit], _ v: [Int]) -> [(Int, String)] {
+    if v[0] == 1, u[0].base == "q", u[1].base == "u" { return [] }  // quw / quuw stays literal; quow -> quơ (v[0] == 2)
     let cs = String(v.map { u[$0].base })
     if cs.hasPrefix("uo") {
         let thuo = v.count == 2 && v[1] == u.count - 1 && u[v[0]].shape.isEmpty && String(u[..<v[0]].map { $0.base }) == "th"
@@ -119,12 +121,12 @@ private func toneIndex(_ u: [Unit]) -> Int? {
     return v[1]
 }
 
-private func engine(_ raw: String) -> (u: [Unit], tone: String, reverted: Bool, toneAt: Int?, toneUndoneAt: Int?) {
+private func engine(_ raw: String) -> (u: [Unit], tone: String, reverted: Bool, toneAt: Int?, undoneAt: Int?) {
     var u: [Unit] = []
     var tone = ""
     var frozen = false, reverted = false  // frozen: rest of the word is literal; reverted: user undid a transform on purpose
     var toneAt: Int?  // once frozen, literal letters must not move the tone: ỏo + oo = ỏooo, not oỏoo
-    var toneUndoneAt: Int?  // index of the literal letter left by undoing a tone (mess -> mes)
+    var undoneAt: Int?  // index of the literal letter left by undoing a tone or reach-back đ (mess -> mes, daddy -> dad)
     var lastW: (idx: [Int], created: Bool, key: Character)?  // what the previous w/[/] changed, so a repeat can undo it
     for ch in raw {
         var before = toneIndex(u)
@@ -156,7 +158,7 @@ private func engine(_ raw: String) -> (u: [Unit], tone: String, reverted: Bool, 
             continue
         }
         if let t = toneMarks[c], lastVowel(u) != nil, endingOK(u), spellOK(u), toneFits(u, t) {
-            if tone == t { tone = ""; toneUndoneAt = u.count; u.append(lit); reverted = true } else { tone = t }  // same key twice = undo
+            if tone == t { tone = ""; undoneAt = u.count; u.append(lit); reverted = true } else { tone = t }  // same key twice = undo
         } else if c == "z", !tone.isEmpty {
             tone = ""
         } else if c == "d", let l = u.last, l.base == "d" {
@@ -165,6 +167,8 @@ private func engine(_ raw: String) -> (u: [Unit], tone: String, reverted: Bool, 
             u[u.count - 1].base = "d"; u.append(lit); reverted = true  // ddd = dd
         } else if c == "d", u.count > 1, u[0].base == "d", lastVowel(u) != nil, endingOK(u) {
             u[0].base = "đ"  // d typed at the end of the word reaches back to the initial d: dây + d -> đây
+        } else if c == "d", u.count > 1, u[0].base == "đ", lastVowel(u) != nil, endingOK(u) {
+            u[0].base = "d"; undoneAt = u.count; u.append(lit); reverted = true  // didd = did, daydd = dayd
         } else if let i = circumflexTarget(u, c) {
             u[i].shape = circumflex  // reaches back over other letters: nhán + a -> nhấn, đay + a -> đây
         } else if let i = circumflexTarget(u, c, marked: true) {
@@ -174,11 +178,11 @@ private func engine(_ raw: String) -> (u: [Unit], tone: String, reverted: Bool, 
                 var l = lit
                 if p.created { l.upper = u.removeLast().upper || up; before = toneIndex(u) } else { for i in p.idx { u[i].shape = "" } }  // Ww = W; gisww = gíw
                 u.append(l); reverted = true
-            } else if let v = vowelRun(u), endingOK(u), case let h = wTargets(u, v).filter({ u[$0.0].shape != $0.1 }), !h.isEmpty {
+            } else if let v = vowelRun(u), endingOK(u), case let t = wTargets(u, v), case let h = t.filter({ u[$0.0].shape != $0.1 }), !h.isEmpty {
                 for (i, shape) in h { u[i].shape = shape }
-                lastW = (h.map { $0.0 }, false, "w")
-            } else if lastVowel(u) == nil ? !"wkfjz".contains(u.last?.base ?? " ") : isGi(u) {
-                u.append(Unit(base: "u", upper: up, shape: horn))  // lone w -> ư
+                lastW = (t.map { $0.0 }.filter { !u[$0].fromW }, false, "w")  // dduwoww undoes both horns (đuow), without turning lone w into u
+            } else if lastVowel(u) == nil ? (!"wkfjzq".contains(u.last?.base ?? " ") && !["gh", "ngh"].contains(String(u.map { $0.base }))) : isGi(u) {
+                u.append(Unit(base: "u", upper: up, shape: horn, fromW: true))  // lone w -> ư
                 lastW = ([u.count - 1], true, "w")
             } else { u.append(lit) }
         } else {
@@ -191,10 +195,10 @@ private func engine(_ raw: String) -> (u: [Unit], tone: String, reverted: Bool, 
         }
         if reverted || !syllable(u, tone, complete: false) { frozen = true; toneAt = before }
     }
-    return (u, tone, reverted, toneAt, toneUndoneAt)
+    return (u, tone, reverted, toneAt, undoneAt)
 }
 
-private func isGi(_ u: [Unit]) -> Bool { u.count > 1 && u[u.count - 1].base == "i" && u[u.count - 2].base == "g" }
+private func isGi(_ u: [Unit]) -> Bool { u.count == 2 && u[0].base == "g" && u[1].base == "i" }
 
 private func render(_ u: [Unit], _ tone: String, _ at: Int? = nil) -> String {
     let ti = tone.isEmpty ? nil : at ?? toneIndex(u)
@@ -217,7 +221,7 @@ func shouldRestore(_ raw: String) -> Bool {
     if e.reverted, bracketKeys, raw.contains(where: { "[]{}".contains($0) }) { return false }  // [[ = [ is always meant
     if e.reverted {
         let marked = !e.tone.isEmpty || e.u.contains { !$0.shape.isEmpty || $0.base == "đ" }
-        let vowelAfterUndo = e.toneUndoneAt.map { i in e.u[i...].contains { vowels.contains($0.base) } } ?? false
+        let vowelAfterUndo = e.undoneAt.map { i in e.u[i...].contains { vowels.contains($0.base) } } ?? false
         if !marked && !vowelAfterUndo { return false }
     }
     // đ alone (50.000 đ) and capital abbreviations with Đ (ĐN, ĐHQG, ĐHY) are meant

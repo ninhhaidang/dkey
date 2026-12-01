@@ -104,6 +104,12 @@ func send(_ proxy: CGEventTapProxy, backspaces: Int, text: String) {
     for _ in 0..<n { for down in [true, false] { post(CGEvent(keyboardEventSource: src, virtualKey: 51, keyDown: down)) } }
     type(text)
 }
+func replace(_ proxy: CGEventTapProxy, from old: String, to new: String) {
+    let a = Array(old), b = Array(new)
+    var k = 0
+    while k < a.count, k < b.count, a[k] == b[k] { k += 1 }
+    send(proxy, backspaces: a.count - k, text: String(b[k...]))
+}
 
 let callback: CGEventTapCallBack = { proxy, type, event, _ in
     let pass = Unmanaged.passUnretained(event)
@@ -137,7 +143,7 @@ let callback: CGEventTapCallBack = { proxy, type, event, _ in
 
     let code = event.getIntegerValueField(.keyboardEventKeycode)
     if recording {
-        if code == 53 { recording = false; refreshTitle(); SettingsModel.shared.refresh() }  // Esc cancels
+        if code == 53 { handler.cancelRecording() }  // Esc cancels
         else if mods != 0 {
             var l = [UniChar](repeating: 0, count: 4), n = 0
             event.keyboardGetUnicodeString(maxStringLength: 4, actualStringLength: &n, unicodeString: &l)
@@ -161,7 +167,7 @@ let callback: CGEventTapCallBack = { proxy, type, event, _ in
             if !s.isEmpty, !r.isEmpty, telex(r) == s { raw = r; shown = s }
             else if !s.isEmpty, let r = retone(s) {  // hoán ⌫ leaves hoá: show it as the engine would (hóa) so f gives hòa
                 let t = telex(r)
-                send(proxy, backspaces: shown.count, text: t)  // this Backspace is swallowed, so shown is still all on screen
+                replace(proxy, from: shown, to: t)  // this Backspace is swallowed, so shown is still all on screen
                 raw = r; shown = t; afterSpace = false
                 return nil
             } else { reset() }
@@ -176,7 +182,7 @@ let callback: CGEventTapCallBack = { proxy, type, event, _ in
         afterSpace = code == 49 && !raw.isEmpty && !restore  // a restored word shows raw, so Backspace must not reopen it
         if afterSpace { lastWord = raw }
         if restore, let copy = event.copy() {
-            send(proxy, backspaces: shown.count, text: raw)
+            replace(proxy, from: shown, to: raw)
             copy.setIntegerValueField(.eventSourceUserData, value: marker)
             copy.tapPostEvent(proxy)  // after the text, so the order is backspaces, raw, key
             reset(); return nil
@@ -190,14 +196,19 @@ let callback: CGEventTapCallBack = { proxy, type, event, _ in
     raw.append(Character(s))
     let new = telex(raw)
     if new == shown + String(Character(s)) { shown = new; return pass }  // nothing to rewrite
-    send(proxy, backspaces: shown.count, text: new)
+    replace(proxy, from: shown, to: new)
     shown = new
     return nil
 }
 
-final class Handler: NSObject {
+var ctrlDown = false
+final class Handler: NSObject, NSWindowDelegate {
     @objc func toggleItem() { toggle() }
-    @objc func recordHotkey() { recording = true; peak = 0; dirty = false; refreshTitle(); SettingsModel.shared.refresh() }
+    @objc func recordHotkey() { guard tap != nil else { return }; recording = true; peak = 0; dirty = false; refreshTitle(); SettingsModel.shared.refresh() }
+    func cancelRecording() {
+        guard recording else { return }
+        recording = false; peak = 0; dirty = false; refreshTitle(); SettingsModel.shared.refresh()
+    }
     @objc func openSettings() {
         if settingsWindow == nil {
             let w = NSWindow(contentViewController: NSHostingController(rootView: SettingsView()))
@@ -205,6 +216,7 @@ final class Handler: NSObject {
             w.styleMask = [.titled, .closable, .fullSizeContentView]
             w.setContentSize(NSSize(width: 700, height: 480))
             w.isReleasedWhenClosed = false
+            w.delegate = self
             w.center()
             settingsWindow = w
         }
@@ -212,13 +224,19 @@ final class Handler: NSObject {
         NSApp.activate(ignoringOtherApps: true)
         settingsWindow?.makeKeyAndOrderFront(nil)
     }
+    func windowWillClose(_ notification: Notification) {
+        cancelRecording()
+        if notification.object as? NSWindow === settingsWindow { settingsWindow = nil }
+    }
     @objc func openAccessibility() {
         NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")!)
     }
     // Left click toggles the language; right click opens the menu, rebuilt so state/hotkey/permission are current.
     @objc func statusClick() {
         let e = NSApp.currentEvent
-        if tap == nil || e?.type == .rightMouseUp || e?.modifierFlags.contains(.control) == true {  // ⌃-click is a right click
+        let ctrl = e?.modifierFlags.contains(.control) == true || (e?.type == .leftMouseUp && ctrlDown)
+        ctrlDown = false
+        if tap == nil || e?.type == .rightMouseUp || ctrl {  // ⌃-click is a right click
             status.menu = buildMenu()
             status.button?.performClick(nil)  // pops the menu up under the icon
             status.menu = nil                 // so the next left click reaches statusClick again
@@ -299,6 +317,8 @@ func buildMenu() -> NSMenu {
 status.button?.target = handler
 status.button?.action = #selector(Handler.statusClick)
 status.button?.sendAction(on: [.leftMouseUp, .rightMouseUp])
+// Remember ⌃ at mouseDown so releasing ⌃ before the mouse button still opens the menu.
+_ = NSEvent.addLocalMonitorForEvents(matching: .leftMouseDown) { e in ctrlDown = e.modifierFlags.contains(.control); return e }
 refreshTitle()
 
 // Ask for Accessibility, then keep retrying until the user grants it (no relaunch needed).
@@ -317,7 +337,7 @@ let watchdog = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { _ in
         if let src = tapSource { CFRunLoopRemoveSource(CFRunLoopGetMain(), src, .commonModes) }
         CFMachPortInvalidate(t)
         tap = nil; tapSource = nil; forget()
-        recording = false; peak = 0; dirty = false  // without a tap nothing could finish or cancel the recording
+        handler.cancelRecording()  // without a tap nothing could finish or cancel the recording
         refreshTitle(); SettingsModel.shared.refresh()
         return
     }

@@ -43,7 +43,7 @@ struct GeneralPage: View {
     @State private var needsApproval = SMAppService.mainApp.status == .requiresApproval
     @State private var error = ""
     @State private var autoUpdate = updater.updater.automaticallyChecksForUpdates
-    let timer = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
+    let timer = Timer.publish(every: 1, tolerance: 0.5, on: .main, in: .common).autoconnect()
     var body: some View {
         Form {
             Section {
@@ -74,7 +74,7 @@ struct GeneralPage: View {
                             Text(model.hotkeyText).font(.system(.body, design: .rounded, weight: .medium))
                                 .padding(.horizontal, 10).padding(.vertical, 3)
                                 .background(.quaternary, in: Capsule())
-                            Button("Đổi…") { handler.recordHotkey() }
+                            Button("Đổi…") { handler.recordHotkey() }.disabled(!model.trusted)
                         }
                     }
                 }
@@ -82,6 +82,7 @@ struct GeneralPage: View {
         }
         .formStyle(.grouped)
         .onAppear { sync() }
+        .onDisappear { handler.cancelRecording() }
         .onReceive(timer) { _ in sync() }
     }
     func sync() { model.refresh(); needsApproval = SMAppService.mainApp.status == .requiresApproval; login = SMAppService.mainApp.status == .enabled || needsApproval }

@@ -27,6 +27,7 @@ Hệ thống (làm một lần):
 - Gõ dở `vie`, vuốt sang Space khác sang app khác, gõ `e`: không xoá chữ của app mới.
 - Tắt quyền Trợ năng của dKey khi đang chạy: trong vài giây biểu tượng chuyển sang cảnh báo, bàn phím vẫn gõ bình thường. Bật lại: tự chạy tiếp, không cần mở lại app.
 - Mở dKey.app lần thứ hai: bản cũ thoát, chỉ còn một biểu tượng.
+- Trong Cài đặt, bấm **Đổi…** phím tắt rồi đóng cửa sổ Cài đặt hoặc chuyển sang tab khác: biểu tượng hết nhấp nháy và bàn phím gõ lại bình thường. Khi chưa cấp quyền Trợ năng, nút **Đổi…** bị vô hiệu hoá.
 
 Riêng Chrome/Safari: gõ `vieetj` vào thanh địa chỉ khi đang có gợi ý tự điền, phải ra đúng `việt`, không dính phần gợi ý.
 
