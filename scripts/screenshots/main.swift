@@ -10,6 +10,9 @@ var recording = false
 var hotkey: (mods: UInt64, key: Int64, label: String) = (0, -1, "")
 func symbols(_ m: UInt64) -> String { "⌃⇧" }
 final class H { func recordHotkey() {} }
+final class FakeUpdater { var automaticallyChecksForUpdates = true }
+struct FakeController { let updater = FakeUpdater() }
+let updater = FakeController()  // stands in for Sparkle's SPUStandardUpdaterController
 let handler = H()
 
 // CGWindowListCreateImage is unavailable to Swift in the macOS 15+ SDK but still exported.

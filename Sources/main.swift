@@ -105,7 +105,10 @@ func send(_ proxy: CGEventTapProxy, backspaces: Int, text: String) {
 let callback: CGEventTapCallBack = { proxy, type, event, _ in
     let pass = Unmanaged.passUnretained(event)
     if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
-        if let tap { CGEvent.tapEnable(tap: tap, enable: true) }
+        // keys typed while disabled reached the app without us: the word on screen is no longer what we hold.
+        // Without Accessibility the tap is dropped by the watchdog below instead (re-enabling it can block the keyboard).
+        reset(); afterSpace = false
+        if let tap, AXIsProcessTrusted() { CGEvent.tapEnable(tap: tap, enable: true) }
         return pass
     }
     if event.getIntegerValueField(.eventSourceUserData) == marker { return pass }
@@ -211,7 +214,8 @@ final class Handler: NSObject {
     }
     // Left click toggles the language; right click opens the menu, rebuilt so state/hotkey/permission are current.
     @objc func statusClick() {
-        if NSApp.currentEvent?.type == .rightMouseUp {
+        let e = NSApp.currentEvent
+        if tap == nil || e?.type == .rightMouseUp || e?.modifierFlags.contains(.control) == true {  // ⌃-click is a right click
             status.menu = buildMenu()
             status.button?.performClick(nil)  // pops the menu up under the icon
             status.menu = nil                 // so the next left click reaches statusClick again
@@ -236,6 +240,10 @@ let updateDriver = UpdateDriver()
 let updater = SPUStandardUpdaterController(startingUpdater: true, updaterDelegate: nil, userDriverDelegate: updateDriver)
 
 let app = NSApplication.shared
+// One copy at a time: two taps would both rewrite every word. The newest (just opened or updated) takes over.
+if let id = Bundle.main.bundleIdentifier {
+    for other in NSRunningApplication.runningApplications(withBundleIdentifier: id) where other != .current { other.terminate() }
+}
 app.setActivationPolicy(.accessory)
 applySavedIcon()
 
@@ -286,12 +294,34 @@ refreshTitle()
 _ = AXIsProcessTrustedWithOptions(["AXTrustedCheckOptionPrompt": true] as CFDictionary)
 _ = CGRequestListenEventAccess()
 let mask = (1 << CGEventType.keyDown.rawValue) | (1 << CGEventType.leftMouseDown.rawValue) | (1 << CGEventType.rightMouseDown.rawValue) | (1 << CGEventType.flagsChanged.rawValue)
-Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { timer in
-    guard let t = CGEvent.tapCreate(tap: .cgSessionEventTap, place: .headInsertEventTap, options: .defaultTap,
+// Watchdog, every second: create the tap once permission is granted, drop it when permission is taken away (the menu
+// shows the warning again and it comes back by itself when re-granted), and re-enable it if macOS switched it off.
+var tapSource: CFRunLoopSource?
+Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { _ in
+    if let t = tap {
+        if !AXIsProcessTrusted() {
+            CGEvent.tapEnable(tap: t, enable: false)
+            if let src = tapSource { CFRunLoopRemoveSource(CFRunLoopGetMain(), src, .commonModes) }
+            CFMachPortInvalidate(t)
+            tap = nil; tapSource = nil; reset(); refreshTitle(); SettingsModel.shared.refresh()
+        } else if !CGEvent.tapIsEnabled(tap: t) {
+            reset(); afterSpace = false
+            CGEvent.tapEnable(tap: t, enable: true)
+        }
+        return
+    }
+    guard AXIsProcessTrusted(),  // else a tap made with Input Monitoring alone would be dropped again next second
+          let t = CGEvent.tapCreate(tap: .cgSessionEventTap, place: .headInsertEventTap, options: .defaultTap,
                                     eventsOfInterest: CGEventMask(mask), callback: callback, userInfo: nil) else { return }
-    tap = t; refreshTitle()
-    CFRunLoopAddSource(CFRunLoopGetMain(), CFMachPortCreateRunLoopSource(nil, t, 0), .commonModes)
+    tap = t; tapSource = CFMachPortCreateRunLoopSource(nil, t, 0); refreshTitle(); SettingsModel.shared.refresh()
+    CFRunLoopAddSource(CFRunLoopGetMain(), tapSource, .commonModes)
     CGEvent.tapEnable(tap: t, enable: true)
-    timer.invalidate()
+}
+
+// The word being typed is over when another app takes focus without a click (swipe between Spaces, Mission Control,
+// a dialog popping up), after sleep, or when this user session comes back: forget it, and any half-pressed hotkey.
+let ws = NSWorkspace.shared.notificationCenter
+for name in [NSWorkspace.didActivateApplicationNotification, NSWorkspace.didWakeNotification, NSWorkspace.sessionDidBecomeActiveNotification] {
+    ws.addObserver(forName: name, object: nil, queue: .main) { _ in reset(); afterSpace = false; modTap = ModTap() }
 }
 app.run()
