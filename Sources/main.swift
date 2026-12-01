@@ -43,6 +43,9 @@ func saveHotkey(mods: UInt64, key: Int64, label: String) {
 }
 
 func reset() { raw = ""; shown = "" }
+// The word on screen is no longer ours (tap was off, focus moved): forget it and any half-pressed hotkey. Modifiers still
+// held stay known, so releasing them after ⌃⇧⌥-switching apps is not read as a ⌃⇧ tap.
+func forget() { reset(); afterSpace = false; modTap = ModTap(prev: CGEventSource.flagsState(.combinedSessionState).rawValue & relevant.rawValue) }
 func letterImage(_ letter: String, filled: Bool, dot: Bool = false) -> NSImage {
     let img = NSImage(size: NSSize(width: dot ? 25 : 20, height: 16), flipped: false) { _ in
         if dot { NSColor.black.setFill(); NSBezierPath(ovalIn: NSRect(x: 21, y: 11, width: 4, height: 4)).fill() }  // update available
@@ -107,7 +110,7 @@ let callback: CGEventTapCallBack = { proxy, type, event, _ in
     if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
         // keys typed while disabled reached the app without us: the word on screen is no longer what we hold.
         // Without Accessibility the tap is dropped by the watchdog below instead (re-enabling it can block the keyboard).
-        reset(); afterSpace = false
+        forget()
         if let tap, AXIsProcessTrusted() { CGEvent.tapEnable(tap: tap, enable: true) }
         return pass
     }
@@ -236,14 +239,22 @@ final class UpdateDriver: NSObject, SPUStandardUserDriverDelegate {
     func standardUserDriverDidReceiveUserAttention(forUpdate update: SUAppcastItem) { pendingUpdate = nil; refreshTitle() }
     func standardUserDriverWillFinishUpdateSession() { pendingUpdate = nil; refreshTitle() }
 }
+// One copy at a time: two taps would both rewrite every word. The newest (just opened or updated) takes over; if two start
+// together, the order (launch date, pid) picks one. A copy that does not quit (hung, modal) is force-quit.
+if let id = Bundle.main.bundleIdentifier {
+    let me = NSRunningApplication.current
+    func order(_ a: NSRunningApplication) -> (Double, Int32) { (a.launchDate?.timeIntervalSince1970 ?? 0, a.processIdentifier) }
+    let others = NSRunningApplication.runningApplications(withBundleIdentifier: id).filter { $0 != me }
+    if others.contains(where: { order($0) > order(me) }) { exit(0) }
+    for other in others {
+        other.terminate()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2) { if !other.isTerminated { other.forceTerminate() } }
+    }
+}
 let updateDriver = UpdateDriver()
 let updater = SPUStandardUpdaterController(startingUpdater: true, updaterDelegate: nil, userDriverDelegate: updateDriver)
 
 let app = NSApplication.shared
-// One copy at a time: two taps would both rewrite every word. The newest (just opened or updated) takes over.
-if let id = Bundle.main.bundleIdentifier {
-    for other in NSRunningApplication.runningApplications(withBundleIdentifier: id) where other != .current { other.terminate() }
-}
 app.setActivationPolicy(.accessory)
 applySavedIcon()
 
@@ -297,17 +308,17 @@ let mask = (1 << CGEventType.keyDown.rawValue) | (1 << CGEventType.leftMouseDown
 // Watchdog, every second: create the tap once permission is granted, drop it when permission is taken away (the menu
 // shows the warning again and it comes back by itself when re-granted), and re-enable it if macOS switched it off.
 var tapSource: CFRunLoopSource?
-Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { _ in
+let watchdog = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { _ in
     if let t = tap {
-        if !AXIsProcessTrusted() {
-            CGEvent.tapEnable(tap: t, enable: false)
-            if let src = tapSource { CFRunLoopRemoveSource(CFRunLoopGetMain(), src, .commonModes) }
-            CFMachPortInvalidate(t)
-            tap = nil; tapSource = nil; reset(); refreshTitle(); SettingsModel.shared.refresh()
-        } else if !CGEvent.tapIsEnabled(tap: t) {
-            reset(); afterSpace = false
-            CGEvent.tapEnable(tap: t, enable: true)
-        }
+        if !CGEvent.tapIsEnabled(tap: t), CFMachPortIsValid(t), AXIsProcessTrusted() { forget(); CGEvent.tapEnable(tap: t, enable: true) }
+        // no permission, or a port the system killed (re-enabling a dead port does nothing): tear down, recreate below
+        guard !AXIsProcessTrusted() || !CFMachPortIsValid(t) || !CGEvent.tapIsEnabled(tap: t) else { return }
+        CGEvent.tapEnable(tap: t, enable: false)
+        if let src = tapSource { CFRunLoopRemoveSource(CFRunLoopGetMain(), src, .commonModes) }
+        CFMachPortInvalidate(t)
+        tap = nil; tapSource = nil; forget()
+        recording = false; peak = 0; dirty = false  // without a tap nothing could finish or cancel the recording
+        refreshTitle(); SettingsModel.shared.refresh()
         return
     }
     guard AXIsProcessTrusted(),  // else a tap made with Input Monitoring alone would be dropped again next second
@@ -317,11 +328,12 @@ Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { _ in
     CFRunLoopAddSource(CFRunLoopGetMain(), tapSource, .commonModes)
     CGEvent.tapEnable(tap: t, enable: true)
 }
+watchdog.tolerance = 0.5  // lets macOS batch the wakeups
 
 // The word being typed is over when another app takes focus without a click (swipe between Spaces, Mission Control,
 // a dialog popping up), after sleep, or when this user session comes back: forget it, and any half-pressed hotkey.
 let ws = NSWorkspace.shared.notificationCenter
 for name in [NSWorkspace.didActivateApplicationNotification, NSWorkspace.didWakeNotification, NSWorkspace.sessionDidBecomeActiveNotification] {
-    ws.addObserver(forName: name, object: nil, queue: .main) { _ in reset(); afterSpace = false; modTap = ModTap() }
+    ws.addObserver(forName: name, object: nil, queue: .main) { _ in forget() }
 }
 app.run()

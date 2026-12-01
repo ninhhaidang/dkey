@@ -132,6 +132,8 @@ for (name, steps, want) in hk {
     for s in steps { if s == K { t.key() } else if t.flags(s, target: C|S) { n += 1 } }
     if n != want { hkBad += 1; print("  [hotkey] \(name): fired \(n), want \(want)") }
 }
+// app switched with ⌃⇧⌥ still held: forget() seeds prev with the held modifiers, so letting go of ⌥ then ⌃⇧ is no tap
+var t1 = ModTap(prev: C|S|A); if [C|S, C, 0].contains(where: { t1.flags($0, target: C|S) }) { hkBad += 1; print("  [hotkey] fired after app switch") }
 var t0 = ModTap(); if [C, C|S, C, 0].contains(where: { t0.flags($0, target: 0) }) { hkBad += 1; print("  [hotkey] key combo hotkey fired on modifiers") }
 print("== hotkey: \(hkBad == 0 ? "ok" : "\(hkBad) fail")")
 bad += hkBad
