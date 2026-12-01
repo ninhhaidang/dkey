@@ -101,7 +101,7 @@ Ngoài phạm vi: VNI/Simple Telex, từ điển tiếng Anh, nhớ ngôn ngữ 
 - **Hoàn lại cố ý** (`ass`, `boss`, `wwindows`, `xooong`) không bị khôi phục, trừ khi đó là từ tiếng Anh:
   - chữ còn dấu tiếng Việt: `express → êps` được khôi phục thành `express`;
   - sau dấu vừa huỷ (dấu thanh hoặc `đ` ghép từ cuối từ) còn nguyên âm: `message → mesage`, `office → ofice`, `daddy`, `diddle`, `dodder` được khôi phục đầy đủ.
-- **`đ` đứng riêng và viết tắt in hoa có `Đ`** không bị khôi phục: `dd → đ`, `DDN → ĐN`, `DDHQG → ĐHQG`, `DDHY → ĐHY`.
+- **`đ` đứng riêng và viết tắt bắt đầu bằng `đ`** (mọi kiểu hoa/thường khi sau `đ` là phụ âm, hoặc toàn chữ hoa) không bị khôi phục: `dd → đ`, `ddm → đm`, `ddc → đc`, `Ddc → Đc`, `ddn → đn`, `DDN → ĐN`, `DDHQG → ĐHQG`, `DDHY → ĐHY` (vẫn khôi phục từ gõ sai sau `đ` + nguyên âm như `ddaat → ddaat`; gõ `dddm → ddm` nếu muốn giữ `dd`).
 - Hoàn lại bằng `[[`/`]]` (khi bật `[ → ơ`) luôn là cố ý: `cos[[ → có[`.
 - **Bấm chuột:** chỉ kết thúc từ, không gửi gì.
 

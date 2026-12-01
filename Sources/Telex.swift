@@ -224,8 +224,8 @@ func shouldRestore(_ raw: String) -> Bool {
         let vowelAfterUndo = e.undoneAt.map { i in e.u[i...].contains { vowels.contains($0.base) } } ?? false
         if !marked && !vowelAfterUndo { return false }
     }
-    // đ alone (50.000 đ) and capital abbreviations with Đ (ĐN, ĐHQG, ĐHY) are meant
-    if e.u.contains(where: { $0.base == "đ" }), e.u.count == 1 || e.u.count > 1 && e.u.allSatisfy({ $0.upper }) { return false }
+    // đ alone (50.000 đ) and abbreviations starting with đ + consonant or ALL CAPS (đm, đc, Đc, ĐN, ĐHQG, ĐHY) are meant
+    if e.u.first?.base == "đ", e.u.count == 1 || !vowels.contains(e.u[1].base) || e.u.allSatisfy({ $0.upper }) { return false }
     return !syllable(e.u, e.tone, complete: true) && render(e.u, e.tone, e.toneAt) != raw
 }
 

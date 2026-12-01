@@ -60,8 +60,11 @@ for (k, want) in [("window", true), ("windows", true), ("google", true), ("text"
                   ("nginx", true), ("qas", true), ("Ddawk", false), ("Bucs", false), ("huow", false), ("ddaat", true),
                   // a revert inside an English word is not deliberate
                   ("express", true), ("message", true), ("office", true), ("error", true), ("ass", false), ("aff", false), ("xooong", false),
-                  // đ alone and capital abbreviations with Đ
-                  ("dd", false), ("Dd", false), ("DD", false), ("DDN", false), ("DDHQG", false), ("DDHY", false), ("ddn", true),
+                  // đ alone and abbreviations starting with đ (lowercase, Title Case, ALL CAPS)
+                  ("dd", false), ("Dd", false), ("DD", false), ("DDN", false), ("DDHQG", false), ("DDHY", false), ("ddn", false),
+                  ("ddm", false), ("Ddm", false), ("DDM", false), ("ddc", false), ("Ddc", false), ("ddk", false),
+                  ("ddt", false), ("ddh", false), ("ddcm", false), ("ddmm", false), ("ddhy", false),
+                  ("ddawks", true), ("dddm", false), ("dddr", false),
                   // rare real rimes and oo loanwords stay; p final needs sắc/nặng at the end of the word
                   ("uwmf", false), ("huwnf", false), ("khuaang", false), ("tuyps", false), ("ngoaps", false), ("oawpj", false),
                   ("nhoepj", false), ("loengr", false), ("choecs", false), ("leeng", false), ("yeengr", false), ("soosoc", false),
@@ -114,7 +117,7 @@ oldToneStyle = true
 for (x, more, want) in [("hoá", "f", "hòa"), ("khoả", "f", "khòa"), ("toá", "n", "toán")] {
     guard let r = retone(x), telex(r + more) == want else { rawBad += 1; print("  [retone] \(x) + \(more): \(retone(x).map { telex($0 + more) } ?? "nil"), want \(want)"); continue }
 }
-for x in ["as", "aw", "aa", "dd", "w", "did", "dad", "windows", "boss", "ưindow", "gôgle", "tẽt", "Đắk", "thuơ", "Thuở", "KW"] {
+for x in ["as", "aw", "aa", "dd", "đm", "đc", "w", "did", "dad", "windows", "boss", "ưindow", "gôgle", "tẽt", "Đắk", "thuơ", "Thuở", "KW"] {
     oldToneStyle = true
     if telex(rawKeys(x)) != x { rawBad += 1; print("  [raw] \(x): rawKeys=\(rawKeys(x))") }
 }
