@@ -167,13 +167,13 @@ struct TypingPage: View {
                 Toggle(isOn: $oldTone) { Row(title: "Đặt dấu kiểu cũ", desc: "hòa, thủy. Tắt để dùng kiểu mới như EVKey: hoà, thuỷ.") }
                 Toggle(isOn: $free) { Row(title: "Đặt dấu tự do", desc: "Bỏ dấu mũ/móc/đ ở cuối từ (nhana → nhân, dayd → đay).") }
                 Toggle(isOn: $spell) { Row(title: "Kiểm tra chính tả", desc: "Chặn bỏ dấu ở từ sai chính tả. Tắt để bỏ dấu tự do mọi chuỗi.") }
-                Toggle(isOn: $fjwz) { Row(title: "Cho phép f, j, w, z làm phụ âm đầu", desc: "Gõ được fá, jì, zậy, wá khi bật kiểm tra chính tả.") }
+                Toggle(isOn: spell ? $fjwz : .constant(false)) { Row(title: "Cho phép f, j, w, z làm phụ âm đầu", desc: "Gõ được fá, jì, zậy, wá khi bật kiểm tra chính tả.") }
                     .disabled(!spell)
                 Toggle(isOn: $bracket) { Row(title: "Gõ [ thành ơ, ] thành ư", desc: "Giống EVKey / Unikey (áp dụng cho Telex). Gõ đúp để ra dấu ngoặc.") }
                     .disabled(!supportsBrackets)
             }
             Section("Tự động") {
-                Toggle(isOn: $restore) { Row(title: "Tự khôi phục từ tiếng Anh", desc: "window, google giữ nguyên khi gõ xong từ.") }
+                Toggle(isOn: spell ? $restore : .constant(false)) { Row(title: "Tự khôi phục từ tiếng Anh", desc: "window, google giữ nguyên khi gõ xong từ.") }
                     .disabled(!spell)
                 Toggle(isOn: $autoCap) { Row(title: "Tự viết hoa đầu câu", desc: "Viết hoa chữ cái đầu sau Enter và dấu . ! ? kèm dấu cách.") }
             }
