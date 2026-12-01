@@ -595,12 +595,17 @@ final class Handler: NSObject, NSWindowDelegate {
             settingsWindow = w
         }
         SettingsModel.shared.refresh()
+        NSApp.setActivationPolicy(.regular)  // Dock icon + ⌘Tab while Settings is open
+        applySavedIcon()  // the policy switch resets the Dock tile to the bundle icon
         NSApp.activate(ignoringOtherApps: true)
         settingsWindow?.makeKeyAndOrderFront(nil)
     }
     func windowWillClose(_ notification: Notification) {
         cancelRecording()
-        if notification.object as? NSWindow === settingsWindow { settingsWindow = nil }
+        if notification.object as? NSWindow === settingsWindow {
+            settingsWindow = nil
+            NSApp.setActivationPolicy(.accessory)
+        }
     }
     @objc func openAccessibility() {
         NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")!)
@@ -649,6 +654,24 @@ let updater = SPUStandardUpdaterController(startingUpdater: true, updaterDelegat
 let app = NSApplication.shared
 app.setActivationPolicy(.accessory)
 applySavedIcon()
+// Shown only while Settings makes dKey a regular app; also gives text fields ⌘C/⌘V/⌘Z.
+app.mainMenu = {
+    let bar = NSMenu()
+    func sub(_ title: String, _ items: [NSMenuItem]) {
+        let m = NSMenu(title: title); items.forEach(m.addItem)
+        let i = NSMenuItem(); i.submenu = m; bar.addItem(i)
+    }
+    func key(_ title: String, _ action: Selector, _ k: String, _ mods: NSEvent.ModifierFlags = .command) -> NSMenuItem {
+        let i = NSMenuItem(title: title, action: action, keyEquivalent: k); i.keyEquivalentModifierMask = mods; return i
+    }
+    sub("dKey", [key("Ẩn dKey", #selector(NSApplication.hide(_:)), "h"), .separator(),
+                 key("Thoát dKey", #selector(NSApplication.terminate(_:)), "q")])
+    sub("Sửa", [key("Hoàn tác", Selector(("undo:")), "z"), key("Làm lại", Selector(("redo:")), "z", [.command, .shift]), .separator(),
+                key("Cắt", #selector(NSText.cut(_:)), "x"), key("Sao chép", #selector(NSText.copy(_:)), "c"),
+                key("Dán", #selector(NSText.paste(_:)), "v"), key("Chọn tất cả", #selector(NSText.selectAll(_:)), "a")])
+    sub("Cửa sổ", [key("Đóng", #selector(NSWindow.performClose(_:)), "w")])
+    return bar
+}()
 
 func item(_ title: String, _ action: Selector?, key: String = "", icon: String? = nil, target: AnyObject? = handler) -> NSMenuItem {
     let i = NSMenuItem(title: title, action: action, keyEquivalent: key)
