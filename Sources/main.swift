@@ -2,8 +2,9 @@ import Cocoa
 import SwiftUI
 import Sparkle
 
-// Standalone menu-bar app: a CGEventTap watches key presses, feeds the current word to telex(),
-// and replaces what was typed with backspaces + the Vietnamese text (same trick as EVKey).
+// Standalone native macOS menu-bar IME: a CGEventTap watches key presses, feeds the current word to the pure
+// Vietnamese engine (Telex / VNI / Simple Telex 1 & 2 / Telex + VNI), and replaces text with per-app autocomplete
+// workarounds (Spotlight AX, Chromium, Safari/Firefox/Rider, Excel).
 
 let marker: Int64 = 0x564E  // tags our own synthetic events so the tap ignores them
 var enabled = true
@@ -11,44 +12,129 @@ var raw = "", shown = ""
 var tap: CFMachPort?
 let status = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
 
-// Toggle hotkey: modifiers + key code (key -1 = modifiers only, e.g. ⌃⇧). Saved in UserDefaults.
+// Hotkey binding: key -1 = modifier-only tap (e.g. ⌃⇧), key -2 = disabled.
+struct HotkeyBinding: Equatable {
+    var mods: UInt64
+    var key: Int64
+    var label: String
+    var isEnabled: Bool { key != -2 }
+    var isModOnly: Bool { key == -1 && mods != 0 }
+}
+
 let relevant: CGEventFlags = [.maskControl, .maskAlternate, .maskShift, .maskCommand]
-var hotkey: (mods: UInt64, key: Int64, label: String) = {
-    if let d = UserDefaults.standard.dictionary(forKey: "hotkey"), let m = d["mods"] as? Int, let k = d["key"] as? Int {
-        return (UInt64(m), Int64(k), d["label"] as? String ?? "")
+func loadHotkey(key: String, defaultBinding: HotkeyBinding) -> HotkeyBinding {
+    if let d = UserDefaults.standard.dictionary(forKey: key), let m = d["mods"] as? Int, let k = d["key"] as? Int {
+        return HotkeyBinding(mods: UInt64(m), key: Int64(k), label: d["label"] as? String ?? "")
     }
-    return (CGEventFlags([.maskControl, .maskShift]).rawValue, -1, "")
-}()
-var recording = false
-UserDefaults.standard.register(defaults: ["oldTone": true, "restoreWords": true, "fixAutocomplete": true])  // hòa, thủy unless the user chose otherwise
-oldToneStyle = UserDefaults.standard.bool(forKey: "oldTone")
-bracketKeys = UserDefaults.standard.bool(forKey: "bracketKeys")
-var restoreWords = UserDefaults.standard.bool(forKey: "restoreWords")
-var fixAutocomplete = UserDefaults.standard.bool(forKey: "fixAutocomplete")
+    return defaultBinding
+}
+func persistHotkey(_ b: HotkeyBinding, key: String) {
+    UserDefaults.standard.set(["mods": Int(b.mods), "key": Int(b.key), "label": b.label], forKey: key)
+}
+
+var hotkey = loadHotkey(key: "hotkey", defaultBinding: HotkeyBinding(mods: CGEventFlags([.maskControl, .maskShift]).rawValue, key: -1, label: ""))
+var restoreHotkey = loadHotkey(key: "restoreHotkey", defaultBinding: HotkeyBinding(mods: 0, key: 53, label: "Esc"))
+
+enum RecordTarget { case toggle, restore }
+var recordingTarget: RecordTarget? = nil
+
+// EVKey-aligned defaults (UserDefaults.register only fills keys not already saved by the user).
+UserDefaults.standard.register(defaults: [
+    "inputMethod": InputMethod.telex.rawValue,
+    "oldTone": false,             // EVKey default: kiểu mới (hoà, thuỷ)
+    "freeMark": true,             // EVKey default: đặt dấu tự do
+    "spellCheck": true,           // EVKey default: kiểm tra chính tả
+    "allowFjwz": false,           // Cho phép f, j, w, z làm phụ âm đầu
+    "bracketKeys": true,          // EVKey Telex default: [ -> ơ, ] -> ư
+    "restoreWords": true,         // Tự khôi phục từ tiếng Anh sai chính tả
+    "autoCapitalize": false,      // Tự viết hoa sau Enter, . ! ?
+    "enableMacro": false,         // Bật gõ tắt
+    "alwaysMacro": false,         // Cho phép gõ tắt ngay cả khi tắt tiếng Việt
+    "fixAutocomplete": true,      // Sửa lỗi gợi ý tự điền theo từng app + Spotlight AX
+    "chromeShiftLeft": false,     // false: U+202F (kiểu 2), true: Shift+Left (kiểu 1)
+    "smartSwitch": true,          // Tự động nhớ Việt / Anh theo từng ứng dụng
+    "excludeEnabled": false,      // Loại trừ ứng dụng theo danh sách
+    "switchSound": false,         // Âm thanh khi chuyển Việt / Anh
+])
+
+func syncDefaultsToEngine() {
+    let ud = UserDefaults.standard
+    inputMethod = InputMethod(rawValue: ud.string(forKey: "inputMethod") ?? "") ?? .telex
+    oldToneStyle = ud.bool(forKey: "oldTone")
+    freeMark = ud.bool(forKey: "freeMark")
+    spellCheck = ud.bool(forKey: "spellCheck")
+    allowFjwz = ud.bool(forKey: "allowFjwz")
+    bracketKeys = ud.bool(forKey: "bracketKeys")
+    restoreWords = ud.bool(forKey: "restoreWords")
+    autoCapitalize = ud.bool(forKey: "autoCapitalize")
+    enableMacro = ud.bool(forKey: "enableMacro")
+    alwaysMacro = ud.bool(forKey: "alwaysMacro")
+    fixAutocomplete = ud.bool(forKey: "fixAutocomplete")
+    chromeShiftLeft = ud.bool(forKey: "chromeShiftLeft")
+    AppRules.shared.smartSwitch = ud.bool(forKey: "smartSwitch")
+    AppRules.shared.excludeEnabled = ud.bool(forKey: "excludeEnabled")
+    switchSound = ud.bool(forKey: "switchSound")
+}
+
+var restoreWords = true
+var autoCapitalize = false
+var enableMacro = false
+var alwaysMacro = false
+var fixAutocomplete = true
+var chromeShiftLeft = false
+var switchSound = false
+syncDefaultsToEngine()
+
 let endCodes: Set<Int64> = [49, 36, 76, 48, 53, 123, 124, 125, 126]  // space, return, enter, tab, esc, arrows
-// The last word (its keys and what it shows) and how many spaces/punctuation were typed after it:
-// Backspace over all of them reopens it (toan, ⌫⌫ s = toán), a restored word too (vieet ␣ ⌫ j = việt). trail 0: nothing to reopen.
-var lastWord = "", lastShown = "", trail = 0
-var keepRaw = false  // the reopened word was restored: it stays as typed while it would still be restored (window ⌫ s = windows)
+// Previous words separated by spaces/punctuation (up to 16): Backspace through the current word and across
+// separators reopens earlier words (toan, ⌫⌫ s = toán; chao ban ⌫⌫⌫⌫ f = chào), including restored words.
+struct WordEntry { var raw: String; var shown: String; var trail: Int; var sep: String }
+var history: [WordEntry] = []
+var keepRaw = false  // the reopened/restored word stays raw while it would still be restored
+var sentenceEnded = false  // saw '.', '!', '?' for autoCapitalize
+var capNext = false        // capitalize next lowercase ASCII letter
+
 var settingsWindow: NSWindow?
 var peak: UInt64 = 0, dirty = false  // recording: modifiers seen in the current press; dirty = a normal key was hit meanwhile
 var modTap = ModTap()
+var restoreModTap = ModTap()
+
+func currentBundleID() -> String { NSWorkspace.shared.frontmostApplication?.bundleIdentifier?.lowercased() ?? "" }
+var activeBundleID = currentBundleID()
+var isCurrentAppExcluded: Bool { AppRules.shared.isExcluded(activeBundleID) && spotlightPID() == nil }
+var isEffectiveVietnamese: Bool { enabled && !isCurrentAppExcluded }
 
 func symbols(_ m: UInt64) -> String {
     let f = CGEventFlags(rawValue: m)
     return (f.contains(.maskControl) ? "⌃" : "") + (f.contains(.maskAlternate) ? "⌥" : "")
         + (f.contains(.maskShift) ? "⇧" : "") + (f.contains(.maskCommand) ? "⌘" : "")
 }
-func saveHotkey(mods: UInt64, key: Int64, label: String) {
-    hotkey = (mods, key, label); recording = false
-    UserDefaults.standard.set(["mods": Int(mods), "key": Int(key), "label": label], forKey: "hotkey")
+func bindingText(_ b: HotkeyBinding) -> String {
+    guard b.isEnabled else { return "Tắt" }
+    return symbols(b.mods) + b.label
+}
+func saveHotkey(_ b: HotkeyBinding, for target: RecordTarget) {
+    switch target {
+    case .toggle:
+        hotkey = b; persistHotkey(b, key: "hotkey")
+    case .restore:
+        restoreHotkey = b; persistHotkey(b, key: "restoreHotkey")
+    }
+    recordingTarget = nil
     SettingsModel.shared.refresh(); refreshTitle()
 }
 
 func reset() { raw = ""; shown = ""; keepRaw = false }
+func clearContext() { reset(); history.removeAll(); sentenceEnded = false; capNext = false }
 // The word on screen is no longer ours (tap was off, focus moved): forget it and any half-pressed hotkey. Modifiers still
 // held stay known, so releasing them after ⌃⇧⌥-switching apps is not read as a ⌃⇧ tap.
-func forget() { reset(); trail = 0; modTap = ModTap(prev: CGEventSource.flagsState(.combinedSessionState).rawValue & relevant.rawValue) }
+func forget() {
+    clearContext()
+    let held = CGEventSource.flagsState(.combinedSessionState).rawValue & relevant.rawValue
+    modTap = ModTap(prev: held)
+    restoreModTap = ModTap(prev: held)
+}
+
 func letterImage(_ letter: String, filled: Bool, dot: Bool = false) -> NSImage {
     let img = NSImage(size: NSSize(width: dot ? 25 : 20, height: 16), flipped: false) { _ in
         if dot { NSColor.black.setFill(); NSBezierPath(ovalIn: NSRect(x: 21, y: 11, width: 4, height: 4)).fill() }  // update available
@@ -68,50 +154,218 @@ func letterImage(_ letter: String, filled: Bool, dot: Bool = false) -> NSImage {
 var blinkTimer: Timer?
 func refreshTitle() {  // warning triangle = no permission yet; V/E box blinks while waiting for a new hotkey
     guard let b = status.button else { return }
-    let name = tap == nil ? "cần quyền Trợ năng" : enabled ? "Tiếng Việt" : "English"
+    let excluded = AppRules.shared.isExcluded(activeBundleID)
+    let activeV = enabled && !excluded
+    let name = tap == nil ? "cần quyền Trợ năng" : excluded ? "Đã loại trừ ứng dụng" : activeV ? "Tiếng Việt" : "English"
     b.image = tap == nil ? NSImage(systemSymbolName: "exclamationmark.triangle", accessibilityDescription: nil)
-        : letterImage(enabled ? "V" : "E", filled: enabled, dot: pendingUpdate != nil)
+        : letterImage(activeV ? "V" : "E", filled: activeV, dot: pendingUpdate != nil)
     b.image?.isTemplate = true
     b.setAccessibilityLabel("dKey: " + name)
-    if recording, blinkTimer == nil {
+    if recordingTarget != nil, blinkTimer == nil {
         blinkTimer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { _ in
             status.button?.alphaValue = status.button?.alphaValue == 1 ? 0.25 : 1
         }
-    } else if !recording { blinkTimer?.invalidate(); blinkTimer = nil; b.alphaValue = 1 }
+    } else if recordingTarget == nil { blinkTimer?.invalidate(); blinkTimer = nil; b.alphaValue = 1 }
 }
-func toggle() { enabled.toggle(); reset(); trail = 0; refreshTitle() }  // keys typed while off moved the caret past the last word
+
+func toggle() {
+    if isCurrentAppExcluded { return }
+    enabled.toggle()
+    AppRules.shared.recordToggle(bundleID: activeBundleID, enabled: enabled)
+    clearContext()
+    if switchSound { NSSound(named: NSSound.Name(enabled ? "Tink" : "Pop"))?.play() }
+    refreshTitle()
+}
+
+func handleAppSwitch(to bundleID: String) {
+    forget()
+    activeBundleID = bundleID
+    if let remembered = AppRules.shared.stateForApp(bundleID), remembered != enabled {
+        enabled = remembered
+    }
+    refreshTitle()
+    SettingsModel.shared.refresh()
+}
+
+// Spotlight is an overlay panel, not frontmostApplication; detect via on-screen window list (cached 100ms).
+var spotlightCache: (time: CFAbsoluteTime, pid: pid_t?) = (0, nil)
+func spotlightPID() -> pid_t? {
+    let now = CFAbsoluteTimeGetCurrent()
+    if now - spotlightCache.time < 0.1 { return spotlightCache.pid }
+    var pid: pid_t?
+    if let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] {
+        for w in list {
+            guard (w[kCGWindowOwnerName as String] as? String) == "Spotlight",
+                  let b = w[kCGWindowBounds as String] as? [String: Any],
+                  let width = (b["Width"] as? NSNumber)?.doubleValue,
+                  let height = (b["Height"] as? NSNumber)?.doubleValue,
+                  width > 80, height > 20,
+                  let p = (w[kCGWindowOwnerPID as String] as? NSNumber)?.int32Value else { continue }
+            pid = p; break
+        }
+    }
+    spotlightCache = (now, pid)
+    return pid
+}
+
+let axSystemWide: AXUIElement = {
+    let el = AXUIElementCreateSystemWide()
+    AXUIElementSetMessagingTimeout(el, 0.05)
+    return el
+}()
+
+func asciiFold(_ s: String) -> String {
+    String(s.lowercased().decomposedStringWithCanonicalMapping.unicodeScalars.compactMap { u -> Character? in
+        if u.value >= 0x61 && u.value <= 0x7A { return Character(u) }
+        if u.value == 0x111 { return "d" }
+        return nil
+    })
+}
+
+enum SpotlightResult { case notFocused, replaced, fallback }
+// Direct AX replacement for Spotlight: avoids fighting Spotlight's inline autocomplete with Backspaces.
+// Retries briefly (<= 6ms) so preceding passed-through keystrokes settle in Spotlight's AXValue.
+func trySpotlightAXReplace(pid spotPid: pid_t, oldSuffix: String, newSuffix: String) -> SpotlightResult {
+    var focusedRef: CFTypeRef?
+    guard AXUIElementCopyAttributeValue(axSystemWide, kAXFocusedUIElementAttribute as CFString, &focusedRef) == .success,
+          let focusedObj = focusedRef, CFGetTypeID(focusedObj) == AXUIElementGetTypeID() else { return .fallback }
+    let focused = focusedObj as! AXUIElement
+    var focusedPid: pid_t = 0
+    if AXUIElementGetPid(focused, &focusedPid) == .success, focusedPid != spotPid { return .notFocused }
+    let oldLen = oldSuffix.utf16.count
+    guard oldLen > 0, oldLen <= 31 else { return .fallback }
+    AXUIElementSetMessagingTimeout(focused, 0.05)
+    let wantNFC = oldSuffix.precomposedStringWithCanonicalMapping
+    let wantFold = asciiFold(wantNFC)
+    for attempt in 0..<20 {
+        if attempt > 0 { usleep(300) }
+        var valRef: CFTypeRef?, rangeRef: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(focused, kAXValueAttribute as CFString, &valRef) == .success,
+              let val = valRef as? NSString,
+              AXUIElementCopyAttributeValue(focused, kAXSelectedTextRangeAttribute as CFString, &rangeRef) == .success,
+              let rangeObj = rangeRef, CFGetTypeID(rangeObj) == AXValueGetTypeID() else { continue }
+        var range = CFRange(location: 0, length: 0)
+        guard AXValueGetValue(rangeObj as! AXValue, .cfRange, &range),
+              range.location >= oldLen, range.location <= val.length else { continue }
+        let start = range.location - oldLen
+        let existing = val.substring(with: NSRange(location: start, length: oldLen))
+        guard existing.precomposedStringWithCanonicalMapping == wantNFC
+                || (!wantFold.isEmpty && asciiFold(existing) == wantFold) else { continue }
+        let replaceLen = min(oldLen + max(0, range.length), val.length - start)
+        let updated = val.replacingCharacters(in: NSRange(location: start, length: replaceLen), with: newSuffix)
+        guard AXUIElementSetAttributeValue(focused, kAXValueAttribute as CFString, updated as CFString) == .success else { return .fallback }
+        var newRange = CFRange(location: start + newSuffix.utf16.count, length: 0)
+        if let newRangeVal = AXValueCreate(.cfRange, &newRange) {
+            AXUIElementSetAttributeValue(focused, kAXSelectedTextRangeAttribute as CFString, newRangeVal)
+        }
+        return .replaced
+    }
+    return .fallback
+}
 
 // Posted through the tap proxy: inserted right after the key being handled, so a key typed fast and already queued
 // (e.g. "p" right after the "s" of "tieesp") can't reach the app before our edit ("ttiế" bug).
 // One source for the whole run: every new .privateState source maps memory macOS never frees (noted by xkey, ~70 MB/day).
 let src = CGEventSource(stateID: .privateState)
-func send(_ proxy: CGEventTapProxy, backspaces: Int, text: String) {
-    func post(_ e: CGEvent?) {
-        e?.setIntegerValueField(.eventSourceUserData, value: marker)
-        e?.tapPostEvent(proxy)
-    }
-    func type(_ t: String) {
-        // A CGEvent carries at most 20 UTF-16 units; longer text (a restored long word) is cut off, so send it in pieces.
-        let all = Array(t.utf16)
-        for start in stride(from: 0, to: all.count, by: 20) {
-            let chars = Array(all[start..<min(start + 20, all.count)])
-            for down in [true, false] {
-                let e = CGEvent(keyboardEventSource: src, virtualKey: 0, keyDown: down)
-                e?.keyboardSetUnicodeString(stringLength: chars.count, unicodeString: chars)
-                post(e)
-            }
+func postEvent(_ proxy: CGEventTapProxy, _ e: CGEvent?) {
+    e?.setIntegerValueField(.eventSourceUserData, value: marker)
+    e?.tapPostEvent(proxy)
+}
+func typeUnicode(_ proxy: CGEventTapProxy, _ t: String) {
+    // A CGEvent carries at most 20 UTF-16 units; longer text (a restored long word or macro) is cut off, so send in pieces.
+    let all = Array(t.utf16)
+    for start in stride(from: 0, to: all.count, by: 20) {
+        let chars = Array(all[start..<min(start + 20, all.count)])
+        for down in [true, false] {
+            let e = CGEvent(keyboardEventSource: src, virtualKey: 0, keyDown: down)
+            e?.keyboardSetUnicodeString(stringLength: chars.count, unicodeString: chars)
+            postEvent(proxy, e)
         }
     }
+}
+func sendShiftLeft(_ proxy: CGEventTapProxy, count: Int) {
+    for _ in 0..<count {
+        for down in [true, false] {
+            let e = CGEvent(keyboardEventSource: src, virtualKey: 123, keyDown: down)
+            e?.flags = .maskShift
+            postEvent(proxy, e)
+        }
+    }
+}
+func send(_ proxy: CGEventTapProxy, backspaces: Int, text: String) {
     var n = backspaces
-    if n > 0, fixAutocomplete { type("\u{202F}"); n += 1 }  // drops the selected autocomplete suggestion before deleting
-    for _ in 0..<n { for down in [true, false] { post(CGEvent(keyboardEventSource: src, virtualKey: 51, keyDown: down)) } }
-    type(text)
+    if n > 0, fixAutocomplete {
+        switch autocompleteFix(for: activeBundleID, chromeShiftLeft: chromeShiftLeft) {
+        case .nbsp:
+            typeUnicode(proxy, "\u{202F}"); n += 1  // Chromium address bar (mode 2)
+        case .shiftLeft:
+            sendShiftLeft(proxy, count: 1)  // Chromium address bar (mode 1): 1 selected + n Backspaces deletes n chars
+        case .zwnj:
+            typeUnicode(proxy, "\u{200C}"); n += 1  // Safari, Firefox, Zen, Orion, Opera, Rider
+        case .quote:
+            var q: [UniChar] = [0x27]  // Excel ignores zero-width/NBSP in cell autocomplete
+            for down in [true, false] {
+                let e = CGEvent(keyboardEventSource: src, virtualKey: 39, keyDown: down)
+                e?.keyboardSetUnicodeString(stringLength: 1, unicodeString: &q)
+                postEvent(proxy, e)
+            }
+            n += 1
+        case .none:
+            break
+        }
+    }
+    for _ in 0..<n { for down in [true, false] { postEvent(proxy, CGEvent(keyboardEventSource: src, virtualKey: 51, keyDown: down)) } }
+    typeUnicode(proxy, text)
+}
+func sendSpotlightFallback(_ proxy: CGEventTapProxy, backspaces: Int, text: String) {
+    sendShiftLeft(proxy, count: backspaces)
+    if text.isEmpty {
+        for down in [true, false] { postEvent(proxy, CGEvent(keyboardEventSource: src, virtualKey: 51, keyDown: down)) }
+    } else {
+        typeUnicode(proxy, text)
+    }
 }
 func replace(_ proxy: CGEventTapProxy, from old: String, to new: String) {
     let a = Array(old), b = Array(new)
     var k = 0
     while k < a.count, k < b.count, a[k] == b[k] { k += 1 }
-    send(proxy, backspaces: a.count - k, text: String(b[k...]))
+    let oldSuffix = String(a[k...]), newSuffix = String(b[k...])
+    if fixAutocomplete, !oldSuffix.isEmpty, let spotPid = spotlightPID() {
+        switch trySpotlightAXReplace(pid: spotPid, oldSuffix: oldSuffix, newSuffix: newSuffix) {
+        case .replaced: return
+        case .fallback: sendSpotlightFallback(proxy, backspaces: a.count - k, text: newSuffix); return
+        case .notFocused: break
+        }
+    }
+    send(proxy, backspaces: a.count - k, text: newSuffix)
+}
+
+// Manual word restore (EVKey RKey): reverts the current word (test -> tét -> test) or the word right before
+// a trailing space/punctuation (tét  -> test ). Returns true if something was actually restored.
+func tryManualRestore(_ proxy: CGEventTapProxy) -> Bool {
+    if !raw.isEmpty, shown != raw {
+        replace(proxy, from: shown, to: raw)
+        shown = raw; keepRaw = true
+        return true
+    }
+    if raw.isEmpty, let last = history.last, last.trail == 1, !last.sep.isEmpty, last.shown != last.raw {
+        replace(proxy, from: last.shown + last.sep, to: last.raw + last.sep)
+        history[history.count - 1].shown = last.raw
+        return true
+    }
+    return false
+}
+
+func updateSentenceState(code: Int64, punctChar: Character?) {
+    if code == 36 || code == 76 {  // Return / Enter
+        capNext = autoCapitalize; sentenceEnded = false
+    } else if let p = punctChar, ".!?".contains(p) {
+        sentenceEnded = autoCapitalize; capNext = false
+    } else if code == 49 {  // Space
+        if sentenceEnded { capNext = autoCapitalize; sentenceEnded = false }
+    } else {
+        sentenceEnded = false; capNext = false
+    }
 }
 
 let callback: CGEventTapCallBack = { proxy, type, event, _ in
@@ -128,69 +382,142 @@ let callback: CGEventTapCallBack = { proxy, type, event, _ in
     let mods = flags.rawValue & relevant.rawValue
 
     if type == .flagsChanged {
-        if modTap.flags(mods, target: hotkey.key == -1 ? hotkey.mods : 0), !recording { toggle() }
+        if recordingTarget == nil {
+            if modTap.flags(mods, target: hotkey.isModOnly ? hotkey.mods : 0) { toggle() }
+            if restoreModTap.flags(mods, target: restoreHotkey.isModOnly ? restoreHotkey.mods : 0), isEffectiveVietnamese {
+                _ = tryManualRestore(proxy)
+            }
+        }
         if mods != 0 {  // recording: save the whole combo once every modifier is up
             if peak == 0 { dirty = false }
             peak |= mods
         } else {
-            if peak != 0, !dirty {
-                if recording { saveHotkey(mods: peak, key: -1, label: "") }
+            if peak != 0, !dirty, let target = recordingTarget {
+                saveHotkey(HotkeyBinding(mods: peak, key: -1, label: ""), for: target)
             }
             peak = 0; dirty = false
         }
         return pass
     }
     // mouse click moves the caret: word is over; it also cancels a ⌃⇧ press in progress (⌃⇧-click is not the hotkey)
-    if type != .keyDown { dirty = true; modTap.key(); reset(); trail = 0; return pass }
-    dirty = true; modTap.key()
+    if type != .keyDown { dirty = true; modTap.key(); restoreModTap.key(); clearContext(); return pass }
+    dirty = true; modTap.key(); restoreModTap.key()
 
     let code = event.getIntegerValueField(.keyboardEventKeycode)
-    if recording {
+    if let target = recordingTarget {
         if code == 53 { handler.cancelRecording() }  // Esc cancels
-        else if mods != 0 {
+        else if mods != 0 || target == .restore {
             var l = [UniChar](repeating: 0, count: 4), n = 0
             event.keyboardGetUnicodeString(maxStringLength: 4, actualStringLength: &n, unicodeString: &l)
-            let label = code == 49 ? "Space" : n > 0 ? String(utf16CodeUnits: l, count: n).uppercased() : "key\(code)"
-            saveHotkey(mods: mods, key: code, label: label)
+            let label = code == 49 ? "Space" : code == 53 ? "Esc" : n > 0 ? String(utf16CodeUnits: l, count: n).uppercased() : "key\(code)"
+            saveHotkey(HotkeyBinding(mods: mods, key: code, label: label), for: target)
         }
         return nil  // swallow everything while recording
     }
-    if code == hotkey.key, mods == hotkey.mods {  // holding the combo toggles once, not on every repeat
+    if hotkey.isEnabled, !hotkey.isModOnly, code == hotkey.key, mods == hotkey.mods {  // holding the combo toggles once
         if event.getIntegerValueField(.keyboardEventAutorepeat) == 0 { toggle() }
         return nil
     }
-    guard enabled else { return pass }
-    if !flags.intersection([.maskCommand, .maskControl, .maskAlternate]).isEmpty { reset(); trail = 0; return pass }
+    if restoreHotkey.isEnabled, !restoreHotkey.isModOnly, code == restoreHotkey.key, mods == restoreHotkey.mods, isEffectiveVietnamese {
+        if event.getIntegerValueField(.keyboardEventAutorepeat) == 0, tryManualRestore(proxy) { return nil }
+        if mods != 0 { return nil }  // dedicated modified shortcut stays swallowed; bare Esc passes through when nothing to restore
+    }
+
+    let vietnamese = isEffectiveVietnamese
+    let macroOnlyMode = !vietnamese && enableMacro && alwaysMacro && !isCurrentAppExcluded
+    guard vietnamese || macroOnlyMode else { return pass }
+
+    if !flags.intersection([.maskCommand, .maskControl, .maskAlternate]).isEmpty { clearContext(); return pass }
+    // Holding a key down (autorepeat) should repeat cleanly without Telex transforms or Backspace flicker.
+    if event.getIntegerValueField(.keyboardEventAutorepeat) != 0 { clearContext(); return pass }
+    bracketCaps = flags.contains(.maskAlphaShift)
+
     var buf = [UniChar](repeating: 0, count: 4)
     var n = 0
     event.keyboardGetUnicodeString(maxStringLength: 4, actualStringLength: &n, unicodeString: &buf)
+
+    // English-mode macro tracking (EVKey "Vẫn cho phép gõ tắt khi tắt tiếng Việt").
+    if macroOnlyMode {
+        if code == 51 {
+            if !raw.isEmpty { raw.removeLast(); shown = raw }
+            return pass
+        }
+        let punct = n == 1 && buf[0] > 32 && buf[0] < 127 && !Character(Unicode.Scalar(buf[0])!).isLetter
+        if endCodes.contains(code) || punct {
+            let triggersMacro = code == 49 || code == 36 || code == 76 || code == 48 || punct
+            if triggersMacro, !raw.isEmpty, let expanded = MacroStore.shared.expand(raw: raw, shown: raw), let copy = event.copy() {
+                replace(proxy, from: raw, to: expanded)
+                copy.setIntegerValueField(.eventSourceUserData, value: marker)
+                copy.tapPostEvent(proxy)
+                reset(); return nil
+            }
+            reset(); return pass
+        }
+        if n == 1, let s = Unicode.Scalar(buf[0]), s.isASCII, Character(s).isLetter {
+            raw.append(Character(s)); shown = raw
+        } else { reset() }
+        return pass
+    }
+
     if code == 51 {
+        sentenceEnded = false; capNext = false
         // shown == raw while keepRaw. Backspace never converts (text ␣ ⌫⌫ = tex, not tẽ); the next letter does (khoongd ⌫ g = không)
-        if keepRaw, !raw.isEmpty { raw.removeLast(); shown = raw; trail = 0; return pass }
+        if keepRaw, !raw.isEmpty {
+            raw.removeLast(); shown = raw
+            if raw.isEmpty { keepRaw = false }
+            return pass
+        }
         if !shown.isEmpty {  // rebuild raw from what is left so tone keys keep working
             let s = String(shown.dropLast()), r = rawKeys(s)
-            if !s.isEmpty, !r.isEmpty, telex(r) == s { raw = r; shown = s }
-            else if !s.isEmpty, let r = retone(s) {  // hoán ⌫ leaves hoá: show it as the engine would (hóa) so f gives hòa
+            if s.isEmpty { reset() }
+            else if !r.isEmpty, telex(r) == s { raw = r; shown = s }
+            else if let r = retone(s) {  // hoán ⌫ leaves hoá: show it as the engine would (hóa) so f gives hòa
                 let t = telex(r)
                 replace(proxy, from: shown, to: t)  // this Backspace is swallowed, so shown is still all on screen
-                raw = r; shown = t; trail = 0
+                raw = r; shown = t
                 return nil
-            } else { reset() }
-        } else if raw.isEmpty, trail > 0 {
-            trail -= 1
-            if trail == 0 { raw = lastWord; shown = lastShown; keepRaw = shown == raw && telex(raw) != raw }
+            } else { reset(); history.removeAll() }
+        } else if raw.isEmpty, !history.isEmpty {
+            history[history.count - 1].trail -= 1
+            if history[history.count - 1].trail == 0 {
+                let w = history.removeLast()
+                raw = w.raw; shown = w.shown; keepRaw = shown == raw && telex(raw) != raw
+            }
             return pass
-        } else { reset() }
-        trail = 0; return pass
+        } else { reset(); history.removeAll() }
+        return pass
     }
-    // any printed non-letter ends the word (window_size, user@mail, word1), except [ ] { } when they type ơ ư
-    let punct = n == 1 && buf[0] > 32 && buf[0] < 127 && !Character(Unicode.Scalar(buf[0])!).isLetter
-        && !(bracketKeys && "[]{}".utf16.contains(buf[0]))
+
+    let isBracketKey = inputMethod.usesBrackets && n == 1 && "[]{}".utf16.contains(buf[0])
+    let isVniDigit = inputMethod.usesVni && !raw.isEmpty && n == 1 && buf[0] >= 48 && buf[0] <= 57
+    // any printed non-letter ends the word (window_size, user@mail, word1), except [ ] { } in Telex or 0-9 mid-word in VNI
+    let punct = n == 1 && buf[0] > 32 && buf[0] < 127 && !Character(Unicode.Scalar(buf[0])!).isLetter && !isBracketKey && !isVniDigit
     if endCodes.contains(code) || punct {
+        let punctChar: Character? = punct ? Character(Unicode.Scalar(buf[0])!) : nil
+        let sepStr = code == 49 ? " " : punctChar.map { String($0) } ?? ""
+        let triggersMacro = code == 49 || code == 36 || code == 76 || code == 48 || punct
+        updateSentenceState(code: code, punctChar: punctChar)
+
+        if enableMacro, triggersMacro, !raw.isEmpty, let expanded = MacroStore.shared.expand(raw: raw, shown: shown), let copy = event.copy() {
+            replace(proxy, from: shown, to: expanded)
+            copy.setIntegerValueField(.eventSourceUserData, value: marker)
+            copy.tapPostEvent(proxy)
+            history.removeAll()
+            reset(); return nil
+        }
+
         let restore = restoreWords && !raw.isEmpty && shouldRestore(raw)
         let prints = code == 49 || punct  // Return, Tab, Esc and arrows end the word for good
-        if !raw.isEmpty { lastWord = raw; lastShown = restore ? raw : shown; trail = prints ? 1 : 0 }
-        else { trail = prints && trail > 0 ? trail + 1 : 0 }
+        if prints {
+            if !raw.isEmpty {
+                history.append(WordEntry(raw: raw, shown: restore ? raw : shown, trail: 1, sep: sepStr))
+                if history.count > 16 { history.removeFirst() }
+            } else if !history.isEmpty {
+                history[history.count - 1].trail += 1
+            }
+        } else {
+            history.removeAll()
+        }
         if restore, let copy = event.copy() {
             replace(proxy, from: shown, to: raw)
             copy.setIntegerValueField(.eventSourceUserData, value: marker)
@@ -199,15 +526,28 @@ let callback: CGEventTapCallBack = { proxy, type, event, _ in
         }
         reset(); return pass
     }
-    trail = 0
 
-    guard n == 1, let s = Unicode.Scalar(buf[0]), s.isASCII, Character(s).isLetter || (bracketKeys && "[]{}".contains(Character(s))) else { reset(); return pass }
+    guard n == 1, let s = Unicode.Scalar(buf[0]), s.isASCII,
+          Character(s).isLetter || isBracketKey || isVniDigit else {
+        clearContext(); return pass
+    }
 
-    raw.append(Character(s))
-    if keepRaw, shouldRestore(raw) { shown = raw; return pass }
+    let origChar = Character(s)
+    var typedChar = origChar
+    if raw.isEmpty, autoCapitalize, capNext, origChar.isLowercase {
+        typedChar = Character(String(origChar).uppercased())
+    }
+    capNext = false; sentenceEnded = false
+
+    raw.append(typedChar)
+    if keepRaw, shouldRestore(raw) {
+        shown = raw
+        if typedChar != origChar { replace(proxy, from: String(shown.dropLast()), to: shown); return nil }
+        return pass
+    }
     keepRaw = false
     let new = telex(raw)
-    if new == shown + String(Character(s)) { shown = new; return pass }  // nothing to rewrite
+    if new == shown + String(origChar) { shown = new; return pass }  // nothing to rewrite
     replace(proxy, from: shown, to: new)
     shown = new
     return nil
@@ -216,17 +556,39 @@ let callback: CGEventTapCallBack = { proxy, type, event, _ in
 var ctrlDown = false
 final class Handler: NSObject, NSWindowDelegate {
     @objc func toggleItem() { toggle() }
-    @objc func recordHotkey() { guard tap != nil else { return }; recording = true; peak = 0; dirty = false; refreshTitle(); SettingsModel.shared.refresh() }
+    @objc func selectInputMethod(_ sender: NSMenuItem) {
+        guard let rawVal = sender.representedObject as? String, let m = InputMethod(rawValue: rawVal) else { return }
+        inputMethod = m
+        UserDefaults.standard.set(m.rawValue, forKey: "inputMethod")
+        clearContext()
+        SettingsModel.shared.refresh()
+    }
+    @objc func toggleMacroItem() {
+        enableMacro.toggle()
+        UserDefaults.standard.set(enableMacro, forKey: "enableMacro")
+        SettingsModel.shared.refresh()
+    }
+    @objc func toggleSmartSwitchItem() {
+        AppRules.shared.smartSwitch.toggle()
+        UserDefaults.standard.set(AppRules.shared.smartSwitch, forKey: "smartSwitch")
+        SettingsModel.shared.refresh()
+    }
+    func recordHotkey(_ target: RecordTarget) {
+        guard tap != nil else { return }
+        recordingTarget = target; peak = 0; dirty = false
+        refreshTitle(); SettingsModel.shared.refresh()
+    }
     func cancelRecording() {
-        guard recording else { return }
-        recording = false; peak = 0; dirty = false; refreshTitle(); SettingsModel.shared.refresh()
+        guard recordingTarget != nil else { return }
+        recordingTarget = nil; peak = 0; dirty = false
+        refreshTitle(); SettingsModel.shared.refresh()
     }
     @objc func openSettings() {
         if settingsWindow == nil {
             let w = NSWindow(contentViewController: NSHostingController(rootView: SettingsView()))
             w.title = "Cài đặt dKey"
             w.styleMask = [.titled, .closable, .fullSizeContentView]
-            w.setContentSize(NSSize(width: 700, height: 480))
+            w.setContentSize(NSSize(width: 740, height: 520))
             w.isReleasedWhenClosed = false
             w.delegate = self
             w.center()
@@ -288,12 +650,12 @@ let app = NSApplication.shared
 app.setActivationPolicy(.accessory)
 applySavedIcon()
 
-func item(_ title: String, _ action: Selector, key: String = "", icon: String, target: AnyObject? = handler) -> NSMenuItem {
+func item(_ title: String, _ action: Selector?, key: String = "", icon: String? = nil, target: AnyObject? = handler) -> NSMenuItem {
     let i = NSMenuItem(title: title, action: action, keyEquivalent: key)
     i.target = target
-    i.image = NSImage(systemSymbolName: icon, accessibilityDescription: nil)
+    if let icon { i.image = NSImage(systemSymbolName: icon, accessibilityDescription: nil) }
     #if compiler(>=6.4)  // the macOS 27 SDK ships with Swift 6.4; CI's macos-26 image has an older SDK without this API
-    if #available(macOS 27.0, *) { i.preferredImageVisibility = .visible }  // macOS 27 hides menu symbol images by default
+    if #available(macOS 27.0, *), icon != nil { i.preferredImageVisibility = .visible }  // macOS 27 hides menu symbol images by default
     #endif
     return i
 }
@@ -308,17 +670,39 @@ func buildMenu() -> NSMenu {
         m.addItem(.separator())
     }
     let vi = item("Tiếng Việt", #selector(Handler.toggleItem), icon: "character.bubble")
-    vi.state = enabled ? .on : .off
-    if tap == nil { vi.action = nil }  // no action = greyed out
+    vi.state = isEffectiveVietnamese ? .on : .off
+    if tap == nil || isCurrentAppExcluded { vi.action = nil }  // no action = greyed out
     // Display only: the tap swallows the hotkey before AppKit sees it, and an accessory app has no main menu to fire it.
     let k = hotkey.label == "Space" ? " " : hotkey.label.count == 1 ? hotkey.label.lowercased() : ""
-    if hotkey.key != -1, !k.isEmpty {
+    if hotkey.isEnabled, !hotkey.isModOnly, !k.isEmpty {
         let f = CGEventFlags(rawValue: hotkey.mods)
         vi.keyEquivalent = k
         vi.keyEquivalentModifierMask = [f.contains(.maskControl) ? .control : [], f.contains(.maskAlternate) ? .option : [],
                                         f.contains(.maskShift) ? .shift : [], f.contains(.maskCommand) ? .command : []]
     }
     m.addItem(vi)
+    m.addItem(.separator())
+
+    // Input method submenu (Telex, VNI, Simple Telex 1/2, Telex + VNI)
+    let methodItem = item("Kiểu gõ: \(inputMethod.displayName)", nil, icon: "keyboard")
+    let methodSub = NSMenu()
+    for method in InputMethod.allCases {
+        let mi = item(method.displayName, #selector(Handler.selectInputMethod(_:)))
+        mi.representedObject = method.rawValue
+        mi.state = inputMethod == method ? .on : .off
+        methodSub.addItem(mi)
+    }
+    methodItem.submenu = methodSub
+    m.addItem(methodItem)
+
+    let macroItem = item("Gõ tắt", #selector(Handler.toggleMacroItem), icon: "text.badge.plus")
+    macroItem.state = enableMacro ? .on : .off
+    m.addItem(macroItem)
+
+    let smartItem = item("Nhớ ngôn ngữ theo app", #selector(Handler.toggleSmartSwitchItem), icon: "app.badge.checkmark")
+    smartItem.state = AppRules.shared.smartSwitch ? .on : .off
+    m.addItem(smartItem)
+
     m.addItem(.separator())
     m.addItem(item("Cài đặt…", #selector(Handler.openSettings), key: ",", icon: "gearshape"))
     m.addItem(item(pendingUpdate.map { "Có bản cập nhật \($0)…" } ?? "Kiểm tra cập nhật…",
@@ -367,7 +751,11 @@ watchdog.tolerance = 0.5  // lets macOS batch the wakeups
 // The word being typed is over when another app takes focus without a click (swipe between Spaces, Mission Control,
 // a dialog popping up), after sleep, or when this user session comes back: forget it, and any half-pressed hotkey.
 let ws = NSWorkspace.shared.notificationCenter
-for name in [NSWorkspace.didActivateApplicationNotification, NSWorkspace.didWakeNotification, NSWorkspace.sessionDidBecomeActiveNotification] {
-    ws.addObserver(forName: name, object: nil, queue: .main) { _ in forget() }
+ws.addObserver(forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main) { note in
+    let id = (note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication)?.bundleIdentifier?.lowercased() ?? currentBundleID()
+    handleAppSwitch(to: id)
+}
+for name in [NSWorkspace.didWakeNotification, NSWorkspace.sessionDidBecomeActiveNotification] {
+    ws.addObserver(forName: name, object: nil, queue: .main) { _ in handleAppSwitch(to: currentBundleID()) }
 }
 app.run()

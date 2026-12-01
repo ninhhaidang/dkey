@@ -4,7 +4,7 @@
 
 # dKey
 
-**Bộ gõ tiếng Việt Telex gọn nhẹ và chính xác cho macOS**
+**Bộ gõ tiếng Việt native gọn nhẹ, trải nghiệm chuẩn EVKey cho macOS**
 
 [![Phiên bản](https://img.shields.io/github/v/release/ninhhaidang/dkey?label=phi%C3%AAn%20b%E1%BA%A3n&color=E63946)](https://github.com/ninhhaidang/dkey/releases/latest)
 [![CI](https://github.com/ninhhaidang/dkey/actions/workflows/ci.yml/badge.svg)](https://github.com/ninhhaidang/dkey/actions/workflows/ci.yml)
@@ -23,37 +23,38 @@
 
 ## Vì sao chọn dKey
 
-- **Gõ đúng:** bộ gõ được kiểm thử với hơn 150 nghìn trường hợp, sinh từ khoảng 14 nghìn âm tiết tiếng Việt, mỗi âm tiết với nhiều cách gõ khác nhau.
+- **Gõ đúng:** bộ gõ được kiểm thử với hơn 180 nghìn trường hợp (cả Telex và VNI), sinh từ hơn 14 nghìn âm tiết tiếng Việt với nhiều cách gõ khác nhau.
 - **Nhẹ:** cả app khoảng 4 MB, viết bằng Swift, chỉ dùng một thư viện ngoài là [Sparkle](https://sparkle-project.org) để tự cập nhật, không có icon trong Dock.
 - **Riêng tư:** dKey không thu thập dữ liệu. Mọi phím bạn gõ chỉ được xử lý trên máy. Kết nối mạng duy nhất là mỗi ngày hỏi GitHub một lần xem có bản mới không, và bạn tắt được.
 - **Hợp với macOS:** giao diện SwiftUI theo phong cách Cài đặt hệ thống, tự đổi theo chế độ sáng và tối.
 
 ## Tính năng
 
-### Gõ Telex tự nhiên
+### Gõ tiếng Việt tự nhiên (chuẩn EVKey)
 
-Bạn có thể bỏ dấu ở bất kỳ đâu trong từ, kể cả sau phụ âm cuối. dKey tự đặt dấu vào đúng nguyên âm.
+Hỗ trợ đầy đủ **Telex**, **VNI**, **Simple Telex 1**, **Simple Telex 2**, và **Telex + VNI**. Bạn có thể bỏ dấu tự do, đổi dấu mũ/móc trực tiếp (`ă ↔ â`, `ơ ↔ ô`, `ươ ↔ uô`) không cần Backspace, và xoá lùi qua nhiều từ để sửa dấu.
 
 | Bạn gõ | Kết quả |
 |---|---|
-| `Vieejt Nam` | Việt Nam |
+| `Vieejt Nam` / `Vie6t5 Nam` | Việt Nam |
 | `tieengs` hoặc `tieesng` | tiếng |
-| `dduwowngf` hoặc `nguoiwf` | đường, người |
-| `hoaf`, `thuyr` | hòa, thủy (kiểu cũ, mặc định) hoặc hoà, thuỷ (kiểu mới) |
-| `ddawsk lawsk` | đắk lắk |
+| `dduwowngf`, `nguoiwf`, `muwowngo` | đường, người, muông |
+| `hoaf`, `thuyr` | hoà, thuỷ (kiểu mới mặc định như EVKey) hoặc hòa, thủy (kiểu cũ) |
+| `ddawsk lawsk`, `huow` | đắk lắk, huơ |
 | `ass` | as (gõ lặp phím để huỷ dấu) |
 | `window`, `google` | giữ nguyên khi gõ xong từ |
 
-Chi tiết từng quy tắc có trong [đặc tả Telex của dKey](docs/telex-spec.md). Đặc tả dựa trên cách gõ của OpenKey, kèm một vài khác biệt được ghi rõ.
+Chi tiết từng quy tắc có trong [đặc tả bộ gõ của dKey](docs/telex-spec.md).
 
-### Tuỳ chỉnh cách gõ
+### Tuỳ chỉnh đầy đủ như EVKey
 
 <img src="docs/images/settings-typing-light.png" width="620" alt="Trang Gõ phím">
 
-- Chọn kiểu đặt dấu: kiểu cũ (**hòa**, **thủy**) hoặc kiểu mới (**hoà**, **thuỷ**).
-- Bật hoặc tắt tự khôi phục từ tiếng Anh.
-- Gõ `[` thành **ơ** và `]` thành **ư** như Unikey.
-- Sửa lỗi gõ trong ô có gợi ý tự điền, như thanh địa chỉ trình duyệt hay Excel.
+- **5 kiểu gõ:** Telex, VNI, Simple Telex 1, Simple Telex 2, Telex + VNI.
+- **Bỏ dấu & chính tả:** kiểu dấu mới (**hoà, thuỷ**) hoặc cũ (**hòa, thủy**), đặt dấu tự do, kiểm tra chính tả, cho phép `f, j, w, z` làm phụ âm đầu, phím `[` → **ơ** / `]` → **ư** (có hỗ trợ CapsLock), tự khôi phục từ tiếng Anh, tự viết hoa đầu câu.
+- **Phím phục hồi từ thủ công** (mặc định `Esc`, có thể đổi hoặc tắt): hoàn nhanh từ bị đổi sai như `test → tét → test`.
+- **Gõ tắt (Macro):** tự khớp hoa/thường thông minh, có tuỳ chọn chạy ngay cả khi tắt tiếng Việt, hỗ trợ nhập/xuất file bảng gõ tắt `evkmacro.txt` của EVKey.
+- **Theo từng ứng dụng:** tự nhớ chế độ Việt/Anh cho từng ứng dụng (Smart Switch), danh sách loại trừ ứng dụng, và sửa lỗi gợi ý tự điền riêng cho Spotlight (Accessibility API), Chrome/Arc/Brave/Edge, Safari/Firefox/Rider và Excel mà không chèn ký tự phụ vào Terminal hay trình soạn thảo.
 
 ### Phím tắt chuyển Việt / Anh
 
@@ -143,7 +144,7 @@ Cần Xcode Command Line Tools (`xcode-select --install`). Không cần Xcode.
 open dKey.app
 
 # chạy toàn bộ test
-swiftc -O Sources/Telex.swift Sources/Hotkey.swift Tests/*.swift -o /tmp/dkey-tests && /tmp/dkey-tests
+swiftc -O Sources/Telex.swift Sources/Hotkey.swift Sources/Macro.swift Sources/AppRules.swift Tests/*.swift -o /tmp/dkey-tests && /tmp/dkey-tests
 
 scripts/screenshots.sh      # chụp lại ảnh trong docs/images
 scripts/make-dmg.sh         # đóng gói build/rel/dKey-x.y.z.dmg
@@ -152,9 +153,11 @@ scripts/release.sh notes.md # phát hành: build, ký bản cập nhật, tạo 
 
 | Thư mục | Nội dung |
 |---|---|
-| `Sources/Telex.swift` | Bộ gõ Telex, là hàm thuần nên test được độc lập |
+| `Sources/Telex.swift` | Bộ gõ Telex / VNI / Simple Telex, là hàm thuần nên test được độc lập |
+| `Sources/Macro.swift` | Bảng gõ tắt (Macro) và nhập/xuất định dạng EVKey |
+| `Sources/AppRules.swift` | Nhớ Việt/Anh theo app, danh sách loại trừ và chiến lược sửa gợi ý tự điền |
 | `Sources/Hotkey.swift` | Nhận phím tắt chỉ gồm phím bổ trợ (như ⌃⇧) |
-| `Sources/main.swift` | Bắt phím qua event tap, thanh menu |
+| `Sources/main.swift` | Bắt phím qua event tap, Spotlight AX, thanh menu |
 | `Sources/Settings.swift` | Cửa sổ cài đặt viết bằng SwiftUI |
 | `Tests/` | Bộ test, cũng là đặc tả chạy được của bộ gõ |
 | `scripts/` | Vẽ icon, chụp ảnh màn hình, đóng gói và phát hành |

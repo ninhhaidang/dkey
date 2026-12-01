@@ -4,12 +4,25 @@ import Cocoa
 import SwiftUI
 
 // Stubs for the globals Settings.swift reads from main.swift.
-var oldToneStyle = true, bracketKeys = false, restoreWords = true, fixAutocomplete = true
+struct HotkeyBinding: Equatable {
+    var mods: UInt64; var key: Int64; var label: String
+    var isEnabled: Bool { key != -2 }
+    var isModOnly: Bool { key == -1 && mods != 0 }
+}
+enum RecordTarget { case toggle, restore }
 var tap: CFMachPort? = CFMachPortCreate(nil, { _, _, _, _ in }, nil, nil)  // non-nil: shows "Đã cấp"
-var recording = false
-var hotkey: (mods: UInt64, key: Int64, label: String) = (0, -1, "")
+var recordingTarget: RecordTarget? = nil
+var hotkey = HotkeyBinding(mods: CGEventFlags([.maskControl, .maskShift]).rawValue, key: -1, label: "")
+var restoreHotkey = HotkeyBinding(mods: 0, key: 53, label: "Esc")
+var restoreWords = true, autoCapitalize = false, enableMacro = false, alwaysMacro = false
+var fixAutocomplete = true, chromeShiftLeft = false, switchSound = false
 func symbols(_ m: UInt64) -> String { "⌃⇧" }
-final class H { func recordHotkey() {}; func cancelRecording() {} }
+func bindingText(_ b: HotkeyBinding) -> String { b.isEnabled ? (b.mods != 0 ? "⌃⇧" : "") + b.label : "Tắt" }
+func saveHotkey(_ b: HotkeyBinding, for target: RecordTarget) {}
+func syncDefaultsToEngine() {}
+func clearContext() {}
+func refreshTitle() {}
+final class H { func recordHotkey(_ target: RecordTarget) {}; func cancelRecording() {} }
 final class FakeUpdater { var automaticallyChecksForUpdates = true }
 struct FakeController { let updater = FakeUpdater() }
 let updater = FakeController()  // stands in for Sparkle's SPUStandardUpdaterController
@@ -24,7 +37,12 @@ func save(_ img: CGImage, _ path: String) {
     try! rep.representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: path))
 }
 
-UserDefaults.standard.register(defaults: ["oldTone": true, "restoreWords": true, "fixAutocomplete": true])  // same as the app
+UserDefaults.standard.register(defaults: [
+    "inputMethod": InputMethod.telex.rawValue, "oldTone": false, "freeMark": true, "spellCheck": true,
+    "allowFjwz": false, "bracketKeys": true, "restoreWords": true, "autoCapitalize": false,
+    "enableMacro": false, "alwaysMacro": false, "fixAutocomplete": true, "chromeShiftLeft": false,
+    "smartSwitch": true, "excludeEnabled": false, "switchSound": false,
+])
 let out = CommandLine.arguments[1]
 let app = NSApplication.shared
 app.setActivationPolicy(.accessory)
@@ -34,7 +52,7 @@ DispatchQueue.main.async {
         let w = NSWindow(contentViewController: NSHostingController(rootView: SettingsView()))
         w.title = "Cài đặt dKey"
         w.styleMask = [.titled, .closable, .fullSizeContentView]
-        w.setContentSize(NSSize(width: 700, height: 480))
+        w.setContentSize(NSSize(width: 740, height: 520))
         w.appearance = NSAppearance(named: .aqua)  // light only: easiest to read for most people
         w.center()
         NSApp.activate(); w.makeKeyAndOrderFront(nil)

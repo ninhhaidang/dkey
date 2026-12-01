@@ -41,7 +41,7 @@ enum Corpus {
         return (s, "")
     }
     // Rimes only some initials take.
-    static let only: [String: [String]] = ["uya": ["kh"], "uyu": ["kh"], "uơ": ["th"], "y": ["", "h", "k", "l", "m", "n", "s", "t", "v"]]
+    static let only: [String: [String]] = ["uya": ["kh"], "uyu": ["kh"], "uơ": ["h", "th"], "y": ["", "h", "k", "l", "m", "n", "s", "t", "v"]]
     static let quPlain: Set<String> = ["a", "ai", "ao", "ay", "an", "ang", "anh", "ac", "ach", "at", "ăn", "ăng", "ăt", "ăc",
                                        "e", "eo", "en", "et", "i", "in", "inh", "it", "ôc"]
 

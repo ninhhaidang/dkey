@@ -19,9 +19,9 @@ nuwowcs=nước hoongf=hồng thoongs=thống ddoong=đông trangs=tráng nawng=
 aans=ấn daaus=dấu daayf=dầy tay=tay ngayf=ngày nhaats=nhất nhaanj=nhận caaps=cấp ddaats=đất taats=tất ddooi=đôi ddoois=đối
 toois=tối mooij=mội bongs=bóng ddoongj=động hongf=hòng cos=có cof=cò kem=kem kee=kê ghees=ghế ghe=ghe nghe=nghe nghes=nghé
 ngoons=ngốn ys=ý kys=ký kyf=kỳ lys=lý tyr=tỷ quyf=quỳ buyts=buýt tuyeetj=tuyệt nguyeen=nguyên quyeets=quyết khuyeets=khuyết
-yeen=yên yeeu=yêu huow=hươ huwowngj=hượng tuowi=tươi tuwowi=tươi tuoiwj=tượi cuwowif=cười ddi=đi ddeens=đến veef=về awn=ăn
+yeen=yên yeeu=yêu huow=huơ huwow=hươ huowr=huở huowng=hương huowu=hươu huwowngj=hượng tuowi=tươi tuwowi=tươi tuoiwj=tượi cuwowif=cười ddi=đi ddeens=đến veef=về awn=ăn
 uoongs=uống ngur=ngủ lamf=làm chowi=chơi nois=nói nhinf=nhìn thaays=thấy bieets=biết hieeur=hiểu thuwowng=thương muoons=muốn
-khoong=không thuown=thươn thuow=thuơ Thuow=Thuơ quow=quơ muaw=mưa ruouw=rươu quaw=quă tw=tư nhw=như w=ư kw=kw
+khoong=không thuown=thươn thuow=thuơ Thuow=Thuơ Huow=Huơ quow=quơ muaw=mưa ruouw=rươu quaw=quă tw=tư nhw=như w=ư kw=kw
 """
 
 let realWords: [Case] = realWordText.split(whereSeparator: { $0 == " " || $0 == "\n" }).map {
@@ -39,7 +39,13 @@ let stylePairs: [(String, String, String)] = [
 let englishCases: [(String, String)] = [
     ("clear", "clear"), ("first", "first"), ("kids", "kids"), ("class", "class"), ("clas", "clas"),
     ("test", "tét"), ("boss", "bos"), ("bosss", "boss"), ("ask", "ák"), ("assk", "ask"), ("asks", "áks"), ("Ddawks", "Đăks"), ("Lawsk", "Lắk"), ("users", "úe"),
-    ("chatf", "chatf"), ("hocx", "hocx"), ("bichr", "bichr"), ("google", "gôgle"), ("tachs", "tách"), ("mapf", "màp"),
+    ("chatf", "chatf"), ("hocx", "hocx"), ("bichr", "bichr"), ("google", "gôgle"), ("tachs", "tách"),
+    ("mapf", "mapf"), ("april", "april"), ("reproduce", "reproduce"), ("deprive", "deprive"), ("capricorn", "capricorn"),
+    // direct diacritic switching (ă <-> â, ơ <-> ô, ơi <-> ôi, ươ <-> uô) like EVKey
+    ("nhawa", "nhâ"), ("nhawna", "nhân"), ("nhawnsa", "nhấn"), ("nhawaw", "nhă"), ("nhawaa", "nhaa"),
+    ("towo", "tô"), ("towio", "tôi"), ("towiso", "tối"), ("towow", "tơ"), ("towoo", "too"),
+    ("dduwowo", "đuô"), ("muwowngo", "muông"), ("muwowngow", "mương"), ("nguowifo", "nguồi"), ("dduwowcjo", "đuộc"),
+    ("quawa", "quâ"), ("quowo", "quô"), ("hoawa", "hoăa"), ("thuowo", "thuô"), ("huowo", "huô"), ("woom", "ưoom"),
     ("aaa", "aa"), ("eee", "ee"), ("ooo", "oo"), ("ddd", "dd"), ("aww", "aw"), ("oww", "ow"), ("uww", "uw"), ("ww", "w"),
     ("ass", "as"), ("aff", "af"), ("ajj", "aj"), ("asss", "ass"), ("aaaa", "aaa"), ("dddd", "ddd"), ("xooong", "xoong"),
     ("az", "az"), ("asz", "a"), ("asf", "à"), ("kw", "kw"), ("ew", "ew"), ("yw", "yw"), ("aiw", "aiw"), ("aiwa", "aiwa"),

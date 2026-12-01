@@ -15,8 +15,8 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - name: Tests
-        run: swiftc -O Sources/Telex.swift Sources/Hotkey.swift Tests/*.swift -o dkey-tests && ./dkey-tests
+        run: swiftc -O Sources/Telex.swift Sources/Hotkey.swift Sources/Macro.swift Sources/AppRules.swift Tests/*.swift -o dkey-tests && ./dkey-tests
       - name: Build app
         run: ./build.sh
       - name: Screenshot tool compiles  # it stubs main.swift's globals, so it breaks silently when Settings.swift changes
-        run: swiftc -typecheck -swift-version 5 scripts/screenshots/main.swift Sources/Settings.swift
+        run: swiftc -typecheck -swift-version 5 scripts/screenshots/main.swift Sources/Telex.swift Sources/Macro.swift Sources/AppRules.swift Sources/Settings.swift

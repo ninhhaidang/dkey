@@ -1,5 +1,5 @@
-// Run: swiftc Sources/Telex.swift Sources/Hotkey.swift Tests/*.swift -o /tmp/dkey-test && /tmp/dkey-test
-// Measures telex() against docs/telex-spec.md. Groups: corpus-old, corpus-new (generated), real words, english/revert, legacy.
+// Run: swiftc -O Sources/Telex.swift Sources/Hotkey.swift Sources/Macro.swift Sources/AppRules.swift Tests/*.swift -o /tmp/dkey-tests && /tmp/dkey-tests
+// Measures the engine against docs/telex-spec.md + EVKey parity (VNI, Simple Telex 1/2, Telex+VNI, options, Macro, AppRules).
 import Foundation
 
 func run(_ name: String, _ cases: [Case]) -> Int {
@@ -68,15 +68,23 @@ for (k, want) in [("window", true), ("windows", true), ("google", true), ("text"
                   // rare real rimes and oo loanwords stay; p final needs sắc/nặng at the end of the word
                   ("uwmf", false), ("huwnf", false), ("khuaang", false), ("tuyps", false), ("ngoaps", false), ("oawpj", false),
                   ("nhoepj", false), ("loengr", false), ("choecs", false), ("leeng", false), ("yeengr", false), ("soosoc", false),
-                  ("goofong", false), ("corp", true), ("mapf", true),
-                  // qu / gi / 3-char initial + w; reach-back đ revert vs English words; non-adjacent w stays frozen
+                  ("goofong", false), ("corp", true), ("mapf", false),
+                  // qu / gi / 3-char initial + w; reach-back đ revert vs English words; reach-back circumflex undo; non-adjacent w
                   ("quus", true), ("quuw", false), ("giis", false), ("nghw", false),
                   ("didd", false), ("dadd", false), ("daydd", false),
                   ("daddy", true), ("diddle", true), ("dodder", true), ("dudding", true),
+                  ("nhanaa", false), ("cocoon", true), ("beechen", true), ("hoopoe", true), ("woom", true),
+                  ("ownhood", true), ("townhood", true), ("hoopwood", true), ("longwool", true), ("cocowood", true), ("nonwoody", true),
                   ("downward", true), ("downwind", true), ("winwin", true)]
 where shouldRestore(k) != want { restoreBad += 1; print("  [restore] \(k): got \(!want), want \(want)") }
 bracketKeys = true
 for k in ["cos[[", "ddaay[[", "muas]]", "tooi[["] where shouldRestore(k) { restoreBad += 1; print("  [restore] \(k) (brackets): got true, want false") }
+// CapsLock with bracket keys: [ -> Ơ, ] -> Ư, Shift+[ -> ơ, double-tap reverts to literal [ / {
+bracketCaps = true
+for (k, want) in [("[", "Ơ"), ("]", "Ư"), ("{", "ơ"), ("}", "ư"), ("M]A", "MƯA"), ("T][NGF", "TƯỜNG"), ("[[", "["), ("]]", "]"), ("{{", "{"), ("}}", "}")]
+where telex(k) != want { restoreBad += 1; print("  [brackets-caps] \(k): got \(telex(k)), want \(want)") }
+if telex("LIST[") != "LITỚ" || !shouldRestore("LIST[") { restoreBad += 1; print("  [brackets-caps] LIST[: got \(telex("LIST[")) restore=\(shouldRestore("LIST["))") }
+bracketCaps = false
 bracketKeys = false
 print("== restore: \(restoreBad == 0 ? "ok" : "\(restoreBad) fail")")
 bad += restoreBad
@@ -145,5 +153,136 @@ var t1 = ModTap(prev: C|S|A); if [C|S, C, 0].contains(where: { t1.flags($0, targ
 var t0 = ModTap(); if [C, C|S, C, 0].contains(where: { t0.flags($0, target: 0) }) { hkBad += 1; print("  [hotkey] key combo hotkey fired on modifiers") }
 print("== hotkey: \(hkBad == 0 ? "ok" : "\(hkBad) fail")")
 bad += hkBad
+
+// === EVKey Parity: VNI full corpus + VNI rules + Simple Telex 1/2 + Telex+VNI + options ===
+func toVniInPlace(_ s: Syl) -> String {
+    let m: [Character: String] = ["â": "a6", "ê": "e6", "ô": "o6", "ă": "a8", "ơ": "o7", "ư": "u7", "đ": "d9"]
+    let t: [Character: String] = ["s": "1", "f": "2", "r": "3", "x": "4", "j": "5"]
+    return (s.head + s.nuc + s.fin).map { m[$0] ?? String($0) }.joined() + (s.tone.flatMap { t[$0] } ?? "")
+}
+var evkBad = 0
+inputMethod = .vni; bracketKeys = false; freeMark = true; spellCheck = true; allowFjwz = false
+var vniTotal = 0, vniFail = 0
+for old in [true, false] {
+    oldToneStyle = old
+    for s in syls {
+        vniTotal += 1
+        let k = toVniInPlace(s), want = s.text(old: old), got = telex(k)
+        if got != want {
+            if vniFail < 10 { print("  [vni-corpus] \(k): got \(got), want \(want)") }
+            vniFail += 1
+        }
+        if shouldRestore(k) {
+            if vniFail < 10 { print("  [vni-restore] \(k) (\(want)) wrongly restored") }
+            vniFail += 1
+        }
+    }
+}
+print("== vni-corpus: \(vniTotal - vniFail)/\(vniTotal) pass, \(vniFail) fail")
+evkBad += vniFail
+
+// VNI specific cases, revert, direct switching, rawKeys, and developer tokens
+oldToneStyle = false
+for (k, want) in [
+    ("vie6t5", "việt"), ("viet65", "việt"), ("nguo7i2", "người"), ("d9uo7c5", "được"), ("thuo73", "thuở"), ("huo7", "huơ"),
+    ("huo7ng", "hương"), ("huo7u", "hươu"), ("hoa2", "hoà"), ("thuy3", "thuỷ"), ("D9a81k", "Đắk"),
+    ("a66", "a6"), ("o77", "o7"), ("a88", "a8"), ("d99", "d9"), ("a11", "a1"), ("a10", "a"), ("a0", "a0"),
+    ("mo7n7", "mon7"), ("ma8t8", "mat8"),
+    ("a86", "â"), ("a68", "ă"), ("o76", "ô"), ("o67", "ơ"), ("oi76", "ôi"), ("oi67", "ơi"),
+    ("uo76", "uô"), ("uo67", "ươ"), ("muo7ng6", "muông"), ("muo6n17", "mướn"), ("nguo7i26", "nguồi"),
+    ("sha256", "sha256"), ("md5", "md5"), ("utf8", "utf8"), ("base64", "base64"), ("es6", "es6"),
+    ("ipv4", "ipv4"), ("mp3", "mp3"), ("h2o", "h2o"), ("ec2", "ec2"), ("v8", "v8"), ("123", "123"),
+    ("use1", "use1"), ("book6", "book6"),
+] where telex(k) != want { evkBad += 1; print("  [vni] \(k): got \(telex(k)), want \(want)") }
+for (k, want) in [("ue1", true), ("ba6k", true), ("co3p", true), ("da6t", true), ("use1", false), ("book6", false), ("sha256", false), ("ec2", false), ("a66", false), ("o77", false)]
+where shouldRestore(k) != want { evkBad += 1; print("  [vni-restore] \(k): got \(!want), want \(want)") }
+for w in ["việt", "người", "được", "thuở", "huơ", "hương", "Đắk", "a1", "a6", "o7", "a8", "d9"] {
+    let r = rawKeys(w)
+    if telex(r) != w { evkBad += 1; print("  [vni-raw] \(w): rawKeys=\(r) telex=\(telex(r))") }
+}
+oldToneStyle = true
+if let r = retone("hoá"), telex(r + "2") == "hòa" {} else { evkBad += 1; print("  [vni-retone] hoá + 2 failed") }
+
+// Simple Telex 1 & 2, Telex + VNI
+oldToneStyle = false; bracketKeys = true
+inputMethod = .simpleTelex1
+for (k, want) in [("w", "w"), ("tw", "tw"), ("window", "window"), ("[", "["), ("]", "]"), ("aw", "ă"), ("ow", "ơ"), ("uw", "ư"), ("dduwowcj", "được")]
+where telex(k) != want { evkBad += 1; print("  [st1] \(k): got \(telex(k)), want \(want)") }
+inputMethod = .simpleTelex2
+for (k, want) in [("w", "w"), ("window", "window"), ("tw", "tư"), ("nhw", "như"), ("[", "["), ("]", "]"), ("dduwowcj", "được")]
+where telex(k) != want { evkBad += 1; print("  [st2] \(k): got \(telex(k)), want \(want)") }
+inputMethod = .telexVni
+for (k, want) in [("vieet5", "việt"), ("d9uwowcj", "được"), ("nguo7if", "người"), ("t][ng2", "tường"), ("a86", "â")]
+where telex(k) != want { evkBad += 1; print("  [telex+vni] \(k): got \(telex(k)), want \(want)") }
+
+// Engine options: freeMark = false, spellCheck = false, allowFjwz = true
+inputMethod = .telex; bracketKeys = false
+freeMark = false
+for (k, want) in [("nhana", "nhana"), ("nhaan", "nhân"), ("dayd", "dayd"), ("dday", "đay"), ("hoacwj", "hoacwj"), ("hoawcj", "hoặc"), ("toans", "toán"), ("tieengs", "tiếng")]
+where telex(k) != want { evkBad += 1; print("  [no-freemark] \(k): got \(telex(k)), want \(want)") }
+freeMark = true
+
+spellCheck = false
+for (k, want) in [("prof", "prò"), ("kroong", "krông"), ("fowr", "fở"), ("zaayj", "zậy"), ("mapf", "màp"), ("aaa", "aa")]
+where telex(k) != want { evkBad += 1; print("  [no-spell] \(k): got \(telex(k)), want \(want)") }
+if shouldRestore("google") || shouldRestore("window") { evkBad += 1; print("  [no-spell] shouldRestore must be false") }
+spellCheck = true
+
+allowFjwz = true
+for (k, want) in [("fas", "fá"), ("jif", "jì"), ("zaayj", "zậy"), ("fowr", "fở"), ("wwas", "wá"), ("wwindows", "windows")]
+where telex(k) != want { evkBad += 1; print("  [fjwz] \(k): got \(telex(k)), want \(want)") }
+for k in ["fas", "jif", "zaayj", "fowr", "wwas"] where shouldRestore(k) { evkBad += 1; print("  [fjwz-restore] \(k) wrongly restored") }
+allowFjwz = false
+print("== evkey-modes: \(evkBad == 0 ? "ok" : "\(evkBad) fail")")
+bad += evkBad
+
+// === MacroStore tests ===
+var macroBad = 0
+let ms = MacroStore(loadSaved: false)
+ms.upsert(trigger: "kh", replacement: "không", persist: false)
+ms.upsert(trigger: "k", replacement: "không", persist: false)
+ms.upsert(trigger: "vn", replacement: "Việt Nam", persist: false)
+ms.upsert(trigger: "url", replacement: "https://example.com", persist: false)
+for (typed, want) in [("kh", "không"), ("Kh", "Không"), ("KH", "KHÔNG"), ("k", "không"), ("K", "Không"), ("vn", "Việt Nam"), ("VN", "VIỆT NAM"), ("url", "https://example.com")] {
+    if ms.expand(raw: typed, shown: typed) != want { macroBad += 1; print("  [macro] \(typed): got \(ms.expand(raw: typed, shown: typed) ?? "nil"), want \(want)") }
+}
+let evkFile = ";DO NOT DELETE THIS LINE*** version=1 ***\ny<<<version=1>>>\n# comment\n\nko:không\nurl:https://example.com:8080\n"
+let parsed = MacroStore.parseText(evkFile)
+if parsed.count != 2 || parsed[0].trigger != "ko" || parsed[0].replacement != "không" || parsed[1].replacement != "https://example.com:8080" {
+    macroBad += 1; print("  [macro-parse] failed: \(parsed)")
+}
+let roundTrip = MacroStore.parseText(MacroStore.exportText(parsed))
+if roundTrip.map(\.trigger) != parsed.map(\.trigger) || roundTrip.map(\.replacement) != parsed.map(\.replacement) {
+    macroBad += 1; print("  [macro-export] round-trip mismatch")
+}
+print("== macro: \(macroBad == 0 ? "ok" : "\(macroBad) fail")")
+bad += macroBad
+
+// === AppRules tests ===
+var appBad = 0
+let rules = AppRules(loadSaved: false)
+rules.smartSwitch = true
+rules.excludeEnabled = true
+rules.addExcluded("com.apple.Terminal", persist: false)
+if !rules.isExcluded("com.apple.terminal") { appBad += 1; print("  [app-rules] terminal should be excluded") }
+rules.recordToggle(bundleID: "com.apple.Terminal", enabled: true, persist: false)
+if rules.stateForApp("com.apple.terminal") != nil { appBad += 1; print("  [app-rules] excluded app should not record state") }
+rules.recordToggle(bundleID: "com.tinyspeck.slackmacgap", enabled: true, persist: false)
+rules.recordToggle(bundleID: "com.microsoft.VSCode", enabled: false, persist: false)
+if rules.stateForApp("com.tinyspeck.slackmacgap") != true || rules.stateForApp("com.microsoft.vscode") != false {
+    appBad += 1; print("  [app-rules] smart switch state mismatch")
+}
+if autocompleteFix(for: "com.google.Chrome") != .nbsp
+    || autocompleteFix(for: "com.google.Chrome", chromeShiftLeft: true) != .shiftLeft
+    || autocompleteFix(for: "company.thebrowser.Browser") != .nbsp
+    || autocompleteFix(for: "com.apple.Safari") != .zwnj
+    || autocompleteFix(for: "org.mozilla.firefox") != .zwnj
+    || autocompleteFix(for: "com.microsoft.Excel") != .quote
+    || autocompleteFix(for: "com.apple.Terminal") != .none {
+    appBad += 1; print("  [app-rules] autocompleteFix mismatch")
+}
+print("== app-rules: \(appBad == 0 ? "ok" : "\(appBad) fail")")
+bad += appBad
+
 print(bad == 0 ? "ok" : "\(bad) failed")
 if bad > 0 { exit(1) }
