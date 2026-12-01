@@ -292,7 +292,9 @@ func item(_ title: String, _ action: Selector, key: String = "", icon: String, t
     let i = NSMenuItem(title: title, action: action, keyEquivalent: key)
     i.target = target
     i.image = NSImage(systemSymbolName: icon, accessibilityDescription: nil)
+    #if compiler(>=6.4)  // the macOS 27 SDK ships with Swift 6.4; CI's macos-26 image has an older SDK without this API
     if #available(macOS 27.0, *) { i.preferredImageVisibility = .visible }  // macOS 27 hides menu symbol images by default
+    #endif
     return i
 }
 func buildMenu() -> NSMenu {
