@@ -26,7 +26,10 @@ bracketKeys = UserDefaults.standard.bool(forKey: "bracketKeys")
 var restoreWords = UserDefaults.standard.bool(forKey: "restoreWords")
 var fixAutocomplete = UserDefaults.standard.bool(forKey: "fixAutocomplete")
 let endCodes: Set<Int64> = [49, 36, 76, 48, 53, 123, 124, 125, 126]  // space, return, enter, tab, esc, arrows
-var lastWord = "", afterSpace = false  // word just ended by a space: Backspace over that space reopens it
+// The last word (its keys and what it shows) and how many spaces/punctuation were typed after it:
+// Backspace over all of them reopens it (toan, ⌫⌫ s = toán), a restored word too (vieet ␣ ⌫ j = việt). trail 0: nothing to reopen.
+var lastWord = "", lastShown = "", trail = 0
+var keepRaw = false  // the reopened word was restored: it stays as typed while it would still be restored (window ⌫ s = windows)
 var settingsWindow: NSWindow?
 var peak: UInt64 = 0, dirty = false  // recording: modifiers seen in the current press; dirty = a normal key was hit meanwhile
 var modTap = ModTap()
@@ -42,10 +45,10 @@ func saveHotkey(mods: UInt64, key: Int64, label: String) {
     SettingsModel.shared.refresh(); refreshTitle()
 }
 
-func reset() { raw = ""; shown = "" }
+func reset() { raw = ""; shown = ""; keepRaw = false }
 // The word on screen is no longer ours (tap was off, focus moved): forget it and any half-pressed hotkey. Modifiers still
 // held stay known, so releasing them after ⌃⇧⌥-switching apps is not read as a ⌃⇧ tap.
-func forget() { reset(); afterSpace = false; modTap = ModTap(prev: CGEventSource.flagsState(.combinedSessionState).rawValue & relevant.rawValue) }
+func forget() { reset(); trail = 0; modTap = ModTap(prev: CGEventSource.flagsState(.combinedSessionState).rawValue & relevant.rawValue) }
 func letterImage(_ letter: String, filled: Bool, dot: Bool = false) -> NSImage {
     let img = NSImage(size: NSSize(width: dot ? 25 : 20, height: 16), flipped: false) { _ in
         if dot { NSColor.black.setFill(); NSBezierPath(ovalIn: NSRect(x: 21, y: 11, width: 4, height: 4)).fill() }  // update available
@@ -76,7 +79,7 @@ func refreshTitle() {  // warning triangle = no permission yet; V/E box blinks w
         }
     } else if !recording { blinkTimer?.invalidate(); blinkTimer = nil; b.alphaValue = 1 }
 }
-func toggle() { enabled.toggle(); reset(); refreshTitle() }
+func toggle() { enabled.toggle(); reset(); trail = 0; refreshTitle() }  // keys typed while off moved the caret past the last word
 
 // Posted through the tap proxy: inserted right after the key being handled, so a key typed fast and already queued
 // (e.g. "p" right after the "s" of "tieesp") can't reach the app before our edit ("ttiế" bug).
@@ -138,7 +141,7 @@ let callback: CGEventTapCallBack = { proxy, type, event, _ in
         return pass
     }
     // mouse click moves the caret: word is over; it also cancels a ⌃⇧ press in progress (⌃⇧-click is not the hotkey)
-    if type != .keyDown { dirty = true; modTap.key(); reset(); afterSpace = false; return pass }
+    if type != .keyDown { dirty = true; modTap.key(); reset(); trail = 0; return pass }
     dirty = true; modTap.key()
 
     let code = event.getIntegerValueField(.keyboardEventKeycode)
@@ -157,30 +160,37 @@ let callback: CGEventTapCallBack = { proxy, type, event, _ in
         return nil
     }
     guard enabled else { return pass }
-    if !flags.intersection([.maskCommand, .maskControl, .maskAlternate]).isEmpty { reset(); afterSpace = false; return pass }
+    if !flags.intersection([.maskCommand, .maskControl, .maskAlternate]).isEmpty { reset(); trail = 0; return pass }
     var buf = [UniChar](repeating: 0, count: 4)
     var n = 0
     event.keyboardGetUnicodeString(maxStringLength: 4, actualStringLength: &n, unicodeString: &buf)
     if code == 51 {
+        // shown == raw while keepRaw. Backspace never converts (text ␣ ⌫⌫ = tex, not tẽ); the next letter does (khoongd ⌫ g = không)
+        if keepRaw, !raw.isEmpty { raw.removeLast(); shown = raw; trail = 0; return pass }
         if !shown.isEmpty {  // rebuild raw from what is left so tone keys keep working
             let s = String(shown.dropLast()), r = rawKeys(s)
             if !s.isEmpty, !r.isEmpty, telex(r) == s { raw = r; shown = s }
             else if !s.isEmpty, let r = retone(s) {  // hoán ⌫ leaves hoá: show it as the engine would (hóa) so f gives hòa
                 let t = telex(r)
                 replace(proxy, from: shown, to: t)  // this Backspace is swallowed, so shown is still all on screen
-                raw = r; shown = t; afterSpace = false
+                raw = r; shown = t; trail = 0
                 return nil
             } else { reset() }
-        } else if raw.isEmpty, afterSpace { raw = lastWord; shown = telex(raw) } else { reset() }
-        afterSpace = false; return pass
+        } else if raw.isEmpty, trail > 0 {
+            trail -= 1
+            if trail == 0 { raw = lastWord; shown = lastShown; keepRaw = shown == raw && telex(raw) != raw }
+            return pass
+        } else { reset() }
+        trail = 0; return pass
     }
     // any printed non-letter ends the word (window_size, user@mail, word1), except [ ] { } when they type ơ ư
     let punct = n == 1 && buf[0] > 32 && buf[0] < 127 && !Character(Unicode.Scalar(buf[0])!).isLetter
         && !(bracketKeys && "[]{}".utf16.contains(buf[0]))
     if endCodes.contains(code) || punct {
         let restore = restoreWords && !raw.isEmpty && shouldRestore(raw)
-        afterSpace = code == 49 && !raw.isEmpty && !restore  // a restored word shows raw, so Backspace must not reopen it
-        if afterSpace { lastWord = raw }
+        let prints = code == 49 || punct  // Return, Tab, Esc and arrows end the word for good
+        if !raw.isEmpty { lastWord = raw; lastShown = restore ? raw : shown; trail = prints ? 1 : 0 }
+        else { trail = prints && trail > 0 ? trail + 1 : 0 }
         if restore, let copy = event.copy() {
             replace(proxy, from: shown, to: raw)
             copy.setIntegerValueField(.eventSourceUserData, value: marker)
@@ -189,11 +199,13 @@ let callback: CGEventTapCallBack = { proxy, type, event, _ in
         }
         reset(); return pass
     }
-    afterSpace = false
+    trail = 0
 
     guard n == 1, let s = Unicode.Scalar(buf[0]), s.isASCII, Character(s).isLetter || (bracketKeys && "[]{}".contains(Character(s))) else { reset(); return pass }
 
     raw.append(Character(s))
+    if keepRaw, shouldRestore(raw) { shown = raw; return pass }
+    keepRaw = false
     let new = telex(raw)
     if new == shown + String(Character(s)) { shown = new; return pass }  // nothing to rewrite
     replace(proxy, from: shown, to: new)

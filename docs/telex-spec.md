@@ -21,7 +21,8 @@ Ngoài phạm vi: VNI/Simple Telex, từ điển tiếng Anh, nhớ ngôn ngữ 
 
 ## 2. Gõ lặp để hoàn lại, và khoá từ
 
-- **Gõ lặp:** gõ phím biến đổi lần thứ hai thì hoàn lại về chữ thường.
+- **Gõ lặp:** gõ phím biến đổi lần thứ hai thì hoàn lại về chữ thường, kể cả khi dấu thanh đã dời chỗ (`hoasns → hoans`).
+  Không đổi điều này: giữ dấu khi đã dời thì `roses` (kiểu mới), `boasts` thành `roé`, `boát`.
   - `aaa → aa`, `eee → ee`, `ooo → oo`, `ddd → dd`, `didd → did`, `daydd → dayd`
   - `aww → aw`, `oww → ow`, `uww → uw`, `ww → w`, `dduwoww → đuow`
   - `ass → as`, `aff → af`, `ajj → aj`
@@ -67,6 +68,7 @@ Ngoài phạm vi: VNI/Simple Telex, từ điển tiếng Anh, nhớ ngôn ngữ 
 **Phụ âm cuối:** (rỗng), c, ch, **k**, m, n, ng, nh, p, t.
 - `k` cuối là ngoại lệ so với OpenKey, để gõ `ddawsk → đắk`, `Lawsk → Lắk`.
 - Dấu phải gõ **trước** `k`: sau `k` cuối không phím dấu nào có tác dụng (`ddawks → đăks`, được khôi phục khi kết thúc từ).
+  Không nới luật này: cho dấu sau `k` thì `oaks`, `soaks` thành `oák`, `soák`.
 - Hệ quả: `ask → ák`. Muốn ra `ask` thì gõ `assk`. `asks` được khôi phục thành `asks`.
 
 **Dấu thanh với c, ch, k, t cuối:** chỉ nhận sắc hoặc nặng.
@@ -114,7 +116,11 @@ Ngoài phạm vi: VNI/Simple Telex, từ điển tiếng Anh, nhớ ngôn ngữ 
 - **Điều kiện bất biến:** với mọi chữ x mà bộ gõ có thể hiện ra, `telex(raw(x)) == x`.
 - **Dấu ở vị trí bộ gõ không đặt** (kiểu cũ: `hoán ⌫` còn `hoá`, bộ gõ chỉ hiện `hóa`): dời dấu về chỗ bộ gõ đặt rồi gõ tiếp bình thường: `hoán ⌫ f → hòa`.
 - **Backspace mở khoá** từ đang bị khoá (mục 2 và 5) nếu phần còn lại hợp lệ.
-- **Xoá qua dấu cách** thì mở lại từ trước, như hiện nay: `toan ␣ ⌫ s → toán`. (`vieet ␣` đã được khôi phục thành `vieet`, xem mục 6.)
+- **Xoá qua dấu cách hoặc dấu câu** thì mở lại từ trước: `toan ␣ ⌫ s → toán`, `toan. ⌫ s → toán`.
+  - Có nhiều ký tự kết thúc thì xoá hết chúng: `toan, ␣ ⌫⌫ s → toán`.
+  - Từ đã được khôi phục cũng mở lại được, với các phím đã gõ: `vieet ␣ ⌫ j → việt`.
+  - Chỉ nhớ một từ gần nhất. Enter, Tab, Esc, mũi tên, bấm chuột hay phím tắt ⌘/⌃/⌥ thì không mở lại được nữa.
+- Không làm: phím dấu ngay sau dấu câu không với về từ trước (`toan.s` giữ nguyên), không sửa từ ở chỗ vừa bấm chuột.
 
 ## 8. Gửi phím vào ứng dụng
 

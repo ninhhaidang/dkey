@@ -13,7 +13,12 @@ Bật dKey (chế độ V), gõ từng dòng trong mỗi app. Điền OK hoặc 
 | `text` rồi Enter | `text` rồi xuống dòng |
 | `vieet`, ⌫, `tj` | `việt` |
 | `toan`, ␣, ⌫, `s` | `toán` (mở lại từ cũ) |
-| `window`, ␣, ⌫ | `window` (chỉ xoá dấu cách, không mở lại từ) |
+| `window`, ␣, ⌫, `s` | `windows` (mở lại từ đã khôi phục, vẫn là chữ thô) |
+| `vieet`, ␣, ⌫, `j` | `việt` |
+| `toan, `, ⌫⌫, `s` | `toán` (xoá qua dấu phẩy và dấu cách) |
+| `toan.`, ⌫, `s` | `toán` |
+| `text`, ␣, ⌫⌫ | `tex` (xoá lùi từ đã khôi phục không đổi sang tiếng Việt) |
+| `khoongd`, ␣, ⌫⌫, `g` | `không` |
 | `Ddawsk Lawsk` | `Đắk Lắk` |
 | `hoaf` (kiểu cũ, mặc định) | `hòa` |
 | `hoaf` (bỏ chọn kiểu cũ trong Cài đặt) | `hoà` |
