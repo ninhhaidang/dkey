@@ -60,6 +60,8 @@ for (k, want) in [("window", true), ("windows", true), ("google", true), ("text"
                   ("nginx", true), ("qas", true), ("Ddawk", false), ("Bucs", false), ("huow", false), ("ddaat", true),
                   // a revert inside an English word is not deliberate
                   ("express", true), ("message", true), ("office", true), ("error", true), ("ass", false), ("aff", false), ("xooong", false),
+                  // ...but a mixed-case word is typed on purpose (InS = Ín, InSS = InS)
+                  ("Message", true), ("MESSAGE", true), ("InSSAR", false), ("InSAR", true),
                   // đ alone and abbreviations starting with đ (lowercase, Title Case, ALL CAPS)
                   ("dd", false), ("Dd", false), ("DD", false), ("DDN", false), ("DDHQG", false), ("DDHY", false), ("ddn", false),
                   ("ddm", false), ("Ddm", false), ("DDM", false), ("ddc", false), ("Ddc", false), ("ddk", false),

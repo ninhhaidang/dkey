@@ -322,8 +322,10 @@ func shouldRestore(_ raw: String) -> Bool {
     if e.reverted, inputMethod.usesBrackets, raw.contains(where: { "[]{}".contains($0) }) { return false }  // [[ = [ is always meant
     if e.reverted {
         let marked = !e.tone.isEmpty || e.u.contains { !$0.shape.isEmpty || $0.base == "đ" }
-        let extraAfterUndo = (e.undoneAt.map { i in e.u[i...].contains { vowels.contains($0.base) } } ?? false)
-            || (e.midUndoAt.map { $0 < e.u.count } ?? false)
+        // mixed case (InSSAR, iOSS) is typed on purpose, so its undo is too; message/Message/MESSAGE still restore
+        let mixedCase = raw.firstIndex(where: \.isLowercase).map { raw[$0...].contains(where: \.isUppercase) } ?? false
+        let extraAfterUndo = !mixedCase && ((e.undoneAt.map { i in e.u[i...].contains { vowels.contains($0.base) } } ?? false)
+            || (e.midUndoAt.map { $0 < e.u.count } ?? false))
         if !marked && !extraAfterUndo { return false }
     }
     // đ alone (50.000 đ) and abbreviations starting with đ + consonant or ALL CAPS (đm, đc, Đc, ĐN, ĐHQG, ĐHY) are meant
