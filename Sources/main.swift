@@ -151,14 +151,28 @@ func letterImage(_ letter: String, filled: Bool, dot: Bool = false) -> NSImage {
     img.isTemplate = true
     return img
 }
+// Secure Input (a focused password field, or an app that never released it) hides every key from the tap: nothing can be
+// converted, in any app. macOS only says which process holds it; the watchdog polls it.
+var secureInputPID: pid_t?
+func readSecureInputPID() -> pid_t? {
+    (CGSessionCopyCurrentDictionary() as? [String: Any])?["kCGSSessionSecureInputPID"].flatMap { $0 as? Int }.map { pid_t($0) }
+}
+func secureInputHolderName() -> String {
+    guard let pid = secureInputPID else { return "" }
+    return NSRunningApplication(processIdentifier: pid)?.localizedName ?? "tiến trình \(pid)"
+}
+
 var blinkTimer: Timer?
-func refreshTitle() {  // warning triangle = no permission yet; V/E box blinks while waiting for a new hotkey
+func refreshTitle() {  // warning triangle = no permission yet; lock = Secure Input; V/E box blinks while waiting for a new hotkey
     guard let b = status.button else { return }
     let excluded = AppRules.shared.isExcluded(activeBundleID)
     let activeV = enabled && !excluded
-    let name = tap == nil ? "cần quyền Trợ năng" : excluded ? "Đã loại trừ ứng dụng" : activeV ? "Tiếng Việt" : "English"
+    let locked = tap != nil && secureInputPID != nil
+    let name = tap == nil ? "cần quyền Trợ năng" : locked ? "Secure Input đang bật" : excluded ? "Đã loại trừ ứng dụng" : activeV ? "Tiếng Việt" : "English"
     b.image = tap == nil ? NSImage(systemSymbolName: "exclamationmark.triangle", accessibilityDescription: nil)
+        : locked ? NSImage(systemSymbolName: "lock.fill", accessibilityDescription: nil)
         : letterImage(activeV ? "V" : "E", filled: activeV, dot: pendingUpdate != nil)
+    b.toolTip = locked ? "Secure Input đang bật (\(secureInputHolderName())): dKey không đọc được phím" : nil
     b.image?.isTemplate = true
     b.setAccessibilityLabel("dKey: " + name)
     if recordingTarget != nil, blinkTimer == nil {
@@ -615,7 +629,7 @@ final class Handler: NSObject, NSWindowDelegate {
         let e = NSApp.currentEvent
         let ctrl = e?.modifierFlags.contains(.control) == true || (e?.type == .leftMouseUp && ctrlDown)
         ctrlDown = false
-        if tap == nil || e?.type == .rightMouseUp || ctrl {  // ⌃-click is a right click
+        if tap == nil || secureInputPID != nil || e?.type == .rightMouseUp || ctrl {  // ⌃-click is a right click; locked: explain instead of toggling
             status.menu = buildMenu()
             status.button?.performClick(nil)  // pops the menu up under the icon
             status.menu = nil                 // so the next left click reaches statusClick again
@@ -691,6 +705,13 @@ func buildMenu() -> NSMenu {
         note.attributedTitle = NSAttributedString(string: note.title, attributes: [.font: NSFont.menuFont(ofSize: 11), .foregroundColor: NSColor.secondaryLabelColor])
         m.addItem(note)
         m.addItem(.separator())
+    } else if secureInputPID != nil {
+        m.addItem(item("Secure Input đang bật bởi \(secureInputHolderName())", nil, icon: "lock.fill"))
+        let note = NSMenuItem(title: "macOS giấu phím khỏi dKey nên chưa gõ được tiếng Việt. Rời ô mật khẩu hoặc thoát app đó.", action: nil, keyEquivalent: "")
+        note.isEnabled = false
+        note.attributedTitle = NSAttributedString(string: note.title, attributes: [.font: NSFont.menuFont(ofSize: 11), .foregroundColor: NSColor.secondaryLabelColor])
+        m.addItem(note)
+        m.addItem(.separator())
     }
     let vi = item("Tiếng Việt", #selector(Handler.toggleItem), icon: "character.bubble")
     vi.state = isEffectiveVietnamese ? .on : .off
@@ -750,6 +771,8 @@ let mask = (1 << CGEventType.keyDown.rawValue) | (1 << CGEventType.leftMouseDown
 // shows the warning again and it comes back by itself when re-granted), and re-enable it if macOS switched it off.
 var tapSource: CFRunLoopSource?
 let watchdog = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { _ in
+    let sip = readSecureInputPID()
+    if sip != secureInputPID { secureInputPID = sip; refreshTitle() }
     if let t = tap {
         if !CGEvent.tapIsEnabled(tap: t), CFMachPortIsValid(t), AXIsProcessTrusted() { forget(); CGEvent.tapEnable(tap: t, enable: true) }
         // no permission, or a port the system killed (re-enabling a dead port does nothing): tear down, recreate below
