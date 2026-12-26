@@ -20,8 +20,8 @@ Bật dKey (chế độ V), gõ từng dòng trong mỗi app. Điền OK hoặc 
 | `text`, ␣, ⌫⌫ | `tex` (xoá lùi từ đã khôi phục không đổi sang tiếng Việt) |
 | `khoongd`, ␣, ⌫⌫, `g` | `không` |
 | `Ddawsk Lawsk` | `Đắk Lắk` |
-| `hoaf` (kiểu cũ, mặc định) | `hòa` |
-| `hoaf` (bỏ chọn kiểu cũ trong Cài đặt) | `hoà` |
+| `hoaf` (kiểu mới, mặc định) | `hoà` |
+| `hoaf` (chọn `hòa, thủy` ở Vị trí dấu thanh trong Cài đặt) | `hòa` |
 | `hoans`, ⌫, `f` (kiểu cũ) | `hòa` |
 | `we␣`, `book␣`, `message␣`, `window_size` | giữ nguyên tiếng Anh |
 | `dd␣`, `DDN␣` | `đ `, `ĐN ` |
